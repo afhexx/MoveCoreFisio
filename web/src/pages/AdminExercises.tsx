@@ -14,7 +14,8 @@ import {
   Film, 
   ListPlus, 
   Trash,
-  CheckCircle 
+  CheckCircle,
+  Star
 } from 'lucide-react';
 
 const AdminExercises: React.FC = () => {
@@ -166,6 +167,21 @@ const AdminExercises: React.FC = () => {
     }
   };
 
+  // Toggle en vitrina (esFeatured)
+  const handleToggleFeatured = async (ex: Ejercicio) => {
+    try {
+      await updateDoc(doc(db, 'ejercicios', ex.id), {
+        esFeatured: !ex.esFeatured,
+        featuredHasta: !ex.esFeatured 
+          ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 días desde ahora
+          : null,
+      });
+      fetchExercises();
+    } catch (err) {
+      console.error('Error al cambiar vitrina:', err);
+    }
+  };
+
   // Eliminar Ejercicio
   const handleDelete = async (ex: Ejercicio) => {
     if (!window.confirm(`¿Estás seguro de eliminar el ejercicio "${ex.titulo}"?`)) return;
@@ -256,6 +272,7 @@ const AdminExercises: React.FC = () => {
                   <th className="py-4.5 px-6">Zona Anatómica</th>
                   <th className="py-4.5 px-6">Tipo de Lesión</th>
                   <th className="py-4.5 px-6">Multimedia</th>
+                  <th className="py-4.5 px-6">Vitrina</th>
                   <th className="py-4.5 px-6 text-right">Acciones</th>
                 </tr>
               </thead>
@@ -282,6 +299,20 @@ const AdminExercises: React.FC = () => {
                       ) : (
                         <span className="text-[11px] text-slate-400">Sin video</span>
                       )}
+                    </td>
+                    <td className="py-4 px-6">
+                      <button
+                        onClick={() => handleToggleFeatured(ex)}
+                        title={ex.esFeatured ? 'Quitar de vitrina pública' : 'Poner en vitrina pública'}
+                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider border transition-all ${
+                          ex.esFeatured
+                            ? 'bg-amber-50 border-amber-200 text-amber-600 hover:bg-amber-100'
+                            : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-amber-200 hover:text-amber-500'
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${ex.esFeatured ? 'fill-amber-400' : ''}`} />
+                        {ex.esFeatured ? 'En vitrina' : 'Destacar'}
+                      </button>
                     </td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end gap-2">

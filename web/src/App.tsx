@@ -12,6 +12,7 @@ import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Revista from './pages/Revista';
 import PrivacyPolicy from './pages/PrivacyPolicy';
+import PublicExercises from './pages/PublicExercises';
 
 // Páginas Privadas - Fisioterapeuta / Admin
 import AdminDashboard from './pages/AdminDashboard';
@@ -19,7 +20,7 @@ import AdminExercises from './pages/AdminExercises';
 import AdminRevista from './pages/AdminRevista';
 import AdminRoutineAssigner from './pages/AdminRoutineAssigner';
 
-// Páginas Privadas - Paciente
+// Páginas Privadas - Pacientes
 import PatientDashboard from './pages/PatientDashboard';
 
 const App: React.FC = () => {
@@ -34,18 +35,9 @@ const App: React.FC = () => {
             <Route path="revista" element={<Revista />} />
             <Route path="politica-privacidad" element={<PrivacyPolicy />} />
             
-            {/* Ruta del Catálogo simplificado (para la Landing) */}
-            <Route path="ejercicios" element={
-              <div className="max-w-4xl mx-auto px-6 py-20 text-center space-y-6">
-                <h1 className="text-3xl font-extrabold text-gradient-neon">Catálogo de Lesiones y Ejercicios</h1>
-                <p className="text-gray-400 text-sm max-w-md mx-auto leading-relaxed">
-                  Para visualizar todos los videos HD, instrucciones de estiramiento y contactar con un fisioterapeuta del Rumi Fisio Center, inicia sesión en tu cuenta.
-                </p>
-                <div className="pt-4">
-                  <Navigate to="/login" replace />
-                </div>
-              </div>
-            } />
+            {/* Vitrina pública de ejercicios rotativos */}
+            <Route path="ejercicios" element={<PublicExercises />} />
+            <Route path="ejercicios/:regionId" element={<PublicExercises />} />
           </Route>
 
           {/* RUTAS PROTEGIDAS - PACIENTES */}

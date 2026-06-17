@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Dumbbell, Activity, Trophy, ChevronRight } from 'lucide-react';
 import DailyTip from '../components/DailyTip';
-import BodyPartNavigator from '../components/BodyPartNavigator';
+import AnatomyAtlas from '../components/atlas/AnatomyAtlas';
 
 const LandingPage: React.FC = () => {
   return (
@@ -47,21 +47,21 @@ const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Navegador Anatómico Interactivo ("Busca tu lesión") */}
-      <section className="max-w-6xl mx-auto px-6 py-12 relative z-10 border-t border-slate-200/60">
+      {/* Atlas Anatómico Interactivo */}
+      <section className="max-w-7xl mx-auto px-6 py-12 relative z-10 border-t border-slate-200/60">
         <div className="text-center mb-8 space-y-2">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-teal-500/20 bg-teal-50 text-teal-600 text-[10px] font-extrabold tracking-widest uppercase mb-2">
-            🩺 Mapa Anatómico Interactivo
+            🔬 Atlas Anatómico Interactivo
           </div>
           <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-800">
-            Busca tu lesión por zona del cuerpo
+            Explora el cuerpo humano capa por capa
           </h2>
           <p className="text-slate-500 text-xs md:text-sm max-w-lg mx-auto">
-            Haz clic en los puntos interactivos sobre la imagen del cuerpo humano para explorar las lesiones y ejercicios de rehabilitación de cada zona anatómica.
+            Haz clic en una zona del cuerpo para descubrir sus músculos, vasos, nervios y huesos. Navega entre capas anatómicas como un atlas médico profesional.
           </p>
         </div>
 
-        <BodyPartNavigator />
+        <AnatomyAtlas />
       </section>
 
       {/* Features Grid */}

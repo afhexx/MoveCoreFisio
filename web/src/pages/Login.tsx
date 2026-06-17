@@ -73,15 +73,16 @@ const Login: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.error(err);
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
+      console.error("Error de autenticación:", err);
+      const code = err.code || '';
+      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
         setError('Correo o contraseña incorrectos.');
-      } else if (err.code === 'auth/email-already-in-use') {
+      } else if (code === 'auth/email-already-in-use') {
         setError('El correo electrónico ya está registrado.');
-      } else if (err.code === 'auth/weak-password') {
+      } else if (code === 'auth/weak-password') {
         setError('La contraseña debe tener al menos 6 caracteres.');
       } else {
-        setError('Ocurrió un error. Inténtalo de nuevo.');
+        setError(`Error (${code}): ${err.message || 'Inténtalo de nuevo.'}`);
       }
     } finally {
       setLoading(false);

@@ -58,6 +58,10 @@ export interface Ejercicio {
   instrucciones: string[];
   /** Enlace al video o recurso multimedia almacenado en Cloud Storage */
   multimedia_url: string;
+  /** Si el ejercicio está en la vitrina pública de la semana */
+  esFeatured?: boolean;
+  /** Fecha hasta la que este ejercicio estará en la vitrina pública */
+  featuredHasta?: Timestamp;
 }
 
 /**
@@ -77,6 +81,36 @@ export interface ProgresoPaciente {
   completado: boolean;
   /** Observaciones, comentarios sobre dolor o sensaciones durante la ejecución */
   observaciones: string;
+}
+
+/**
+ * Pre-consulta enviada por el paciente durante el onboarding.
+ * El paciente indica su fisioterapeuta, zona de dolor y síntomas.
+ * Colección: `/preconsultas`
+ */
+export interface Preconsulta {
+  /** ID único del documento */
+  id: string;
+  /** UID del paciente que envió la pre-consulta */
+  paciente_id: string;
+  /** Nombre del paciente para visualización rápida en el dashboard del fisio */
+  paciente_nombre: string;
+  /** UID del fisioterapeuta al que se asigna esta pre-consulta */
+  fisioterapeuta_id: string;
+  /** Nombre del fisioterapeuta seleccionado */
+  fisioterapeuta_nombre: string;
+  /** ID de la región del cuerpo donde el paciente siente dolor (ej. 'hombro', 'rodilla') */
+  zona_dolor: string;
+  /** Nombre legible de la zona para mostrar en el dashboard */
+  zona_dolor_nombre: string;
+  /** Descripción libre del paciente sobre sus síntomas */
+  descripcion_sintomas: string;
+  /** Nivel de dolor del 1 al 10 autoreportado por el paciente */
+  nivel_dolor: number;
+  /** Fecha en la que se creó la pre-consulta */
+  fecha_creacion: Timestamp;
+  /** Estado de la pre-consulta: pendiente = el fisio no la ha revisado aún */
+  estado: 'pendiente' | 'revisada' | 'cerrada';
 }
 
 /**

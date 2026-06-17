@@ -45,8 +45,9 @@ service cloud.firestore {
     
     // Reglas para la colección 'ejercicios'
     match /ejercicios/{ejercicioId} {
-      // Todos los usuarios autenticados pueden ver el catálogo de ejercicios
-      allow read: if isAuthenticated();
+      // Ejercicios en vitrina (esFeatured: true) son de lectura pública
+      // El catálogo completo requiere estar autenticado
+      allow read: if isAuthenticated() || resource.data.esFeatured == true;
       
       // Solo los fisioterapeutas y administradores pueden crear, modificar o eliminar ejercicios
       allow write: if isAuthenticated() && (
@@ -97,6 +98,26 @@ service cloud.firestore {
         isUserRole('fisioterapeuta') || 
         isUserRole('admin')
       );
+    }
+
+    // Reglas para la colección 'preconsultas'
+    // El paciente crea su propia pre-consulta durante el onboarding.
+    // El fisioterapeuta asignado puede leerla y actualizarla (marcarla como revisada).
+    match /preconsultas/{preconsultaId} {
+      allow create: if isAuthenticated() && isUserRole('paciente');
+      
+      allow read: if isAuthenticated() && (
+        resource.data.paciente_id == request.auth.uid ||
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+      
+      allow update: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+      
+      allow delete: if isAuthenticated() && isUserRole('admin');
     }
   }
 }

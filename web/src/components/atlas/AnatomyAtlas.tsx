@@ -139,13 +139,13 @@ const AnatomyAtlas: React.FC = () => {
         {atlasState === 'fullBody' ? (
           <div className="relative">
             {/* Floating Banner (New UX) */}
-            <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none">
-              <div className="bg-white/90 backdrop-blur-md px-6 py-3 rounded-full border border-emerald-100 shadow-xl shadow-emerald-500/10 flex items-center gap-3 animate-bounce">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
-                  <Activity className="w-4 h-4" />
+            <div className="absolute top-12 right-4 md:right-15 lg:right-24 z-20 flex flex-col items-end pointer-events-none">
+              <div className="bg-white/90 backdrop-blur-md px-5 py-2 rounded-full border border-emerald-100 shadow-xl shadow-emerald-500/10 flex items-center gap-2.5 animate-bounce origin-right">
+                <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                  <Activity className="w-3.5 h-3.5" />
                 </div>
-                <p className="text-sm font-extrabold text-slate-800 pointer-events-auto cursor-default">
-                  ¿Te duele algo? <span className="text-emerald-600">Toca el maniquí</span>
+                <p className="text-xs font-extrabold text-slate-800 pointer-events-auto cursor-default">
+                  ¿Te duele algo? <br className="sm:hidden" /><span className="text-emerald-600">Toca el maniquí</span>
                 </p>
               </div>
             </div>

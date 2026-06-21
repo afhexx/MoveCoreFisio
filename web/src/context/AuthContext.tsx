@@ -14,6 +14,7 @@ interface AuthContextType {
   userProfile: Usuario | null;
   loading: boolean;
   logout: () => Promise<void>;
+  refreshUserProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,7 +35,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const userDoc = await getDoc(userDocRef);
           
           if (userDoc.exists()) {
-            setUserProfile(userDoc.data() as Usuario);
+            setUserProfile({ id: userDoc.id, ...userDoc.data() } as Usuario);
           } else {
             // Si el documento no existe en Firestore, creamos uno básico por defecto como paciente
             const nuevoPerfil: Usuario = {
@@ -65,8 +66,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOut(auth);
   };
 
+  const refreshUserProfile = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    try {
+      const userDocRef = doc(db, 'usuarios', currentUser.uid);
+      const userDoc = await getDoc(userDocRef);
+      if (userDoc.exists()) {
+        setUserProfile({ id: userDoc.id, ...userDoc.data() } as Usuario);
+      }
+    } catch (error) {
+      console.error('Error refrescando perfil:', error);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, userProfile, loading, logout }}>
+    <AuthContext.Provider value={{ user, userProfile, loading, logout, refreshUserProfile }}>
       {children}
     </AuthContext.Provider>
   );

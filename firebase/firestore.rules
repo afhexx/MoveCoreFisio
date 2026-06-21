@@ -104,7 +104,11 @@ service cloud.firestore {
     // El paciente crea su propia pre-consulta durante el onboarding.
     // El fisioterapeuta asignado puede leerla y actualizarla (marcarla como revisada).
     match /preconsultas/{preconsultaId} {
-      allow create: if isAuthenticated() && isUserRole('paciente');
+      // Cualquier usuario autenticado puede crear una preconsulta siempre que el
+      // paciente_id del documento coincida con su propio UID.
+      // NOTA: No usamos isUserRole('paciente') aquí porque hace un get() extra a Firestore
+      // que puede fallar con condición de carrera justo después de crear la cuenta.
+      allow create: if isAuthenticated() && request.resource.data.paciente_id == request.auth.uid;
       
       allow read: if isAuthenticated() && (
         resource.data.paciente_id == request.auth.uid ||

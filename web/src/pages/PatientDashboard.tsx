@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase/config';
 import { 
@@ -22,7 +23,8 @@ import {
   User, 
   ChevronDown, 
   ChevronUp, 
-  Video 
+  Video,
+  AlertCircle
 } from 'lucide-react';
 
 interface EjercicioAsignadoLocal extends ProgresoPaciente {
@@ -34,6 +36,7 @@ interface EjercicioAsignadoLocal extends ProgresoPaciente {
 
 const PatientDashboard: React.FC = () => {
   const { userProfile } = useAuth();
+  const navigate = useNavigate();
   const [rutina, setRutina] = useState<EjercicioAsignadoLocal[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFichaOpen, setIsFichaOpen] = useState(true);
@@ -157,7 +160,26 @@ const PatientDashboard: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-12 space-y-8 bg-slate-50 min-h-[85vh] text-left">
-      
+
+      {/* Banner: Perfil Incompleto */}
+      {userProfile && (!userProfile.cedula || !userProfile.peso || !userProfile.estatura) && (
+        <div className="flex items-center gap-4 p-4 rounded-2xl bg-amber-50 border border-amber-200">
+          <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5 text-amber-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-extrabold text-amber-800">Tu perfil está incompleto</p>
+            <p className="text-xs text-amber-600 mt-0.5">Agrega tu cédula, peso y estatura para que tu fisioterapeuta pueda calcular tu IMC y ver tu ficha completa.</p>
+          </div>
+          <button
+            onClick={() => navigate('/paciente/completar-perfil')}
+            className="flex-shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-colors"
+          >
+            Completar
+          </button>
+        </div>
+      )}
+
       {/* Saludo y Progreso Diario */}
       <div className="grid md:grid-cols-3 gap-6 items-center">
         <div className="md:col-span-2">

@@ -22,6 +22,7 @@ import AdminRoutineAssigner from './pages/AdminRoutineAssigner';
 
 // Páginas Privadas - Pacientes
 import PatientDashboard from './pages/PatientDashboard';
+import PatientCompleteProfile from './pages/PatientCompleteProfile';
 
 const App: React.FC = () => {
   return (
@@ -47,6 +48,7 @@ const App: React.FC = () => {
             </ProtectedRoute>
           }>
             <Route path="dashboard" element={<PatientDashboard />} />
+            <Route path="completar-perfil" element={<PatientCompleteProfile />} />
           </Route>
 
           {/* RUTAS PROTEGIDAS - FISIOTERAPEUTAS / ADMINS (Con Sidebar Lateral Fijo) */}

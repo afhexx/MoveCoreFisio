@@ -205,7 +205,7 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
         </div>
 
         {/* Actions (Exercises & Pre-Consulta) */}
-        <div className="mt-6 flex flex-col sm:flex-row items-center gap-3 w-full max-w-md">
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md mx-auto">
           {onStartPreConsulta && (
             <button
               onClick={() => onStartPreConsulta(regionId)}

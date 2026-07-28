@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "915599975414",
+    "project_id": "movecorefisio",
+    "storage_bucket": "movecorefisio.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:915599975414:android:2584051e2bbccab80eddd7",
+        "android_client_info": {
+          "package_name": "com.example.movecorefisio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAU5MVyVVX7QVFeN4UcHxnovKO0iY23kMc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

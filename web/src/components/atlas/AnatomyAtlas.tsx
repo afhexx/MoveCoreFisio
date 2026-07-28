@@ -6,6 +6,7 @@ import SearchPanel from './SearchPanel';
 import ViewsPanel from './ViewsPanel';
 import AtlasToolbar from './AtlasToolbar';
 import PublicOnboardingModal from './PublicOnboardingModal';
+import InteractiveEduCards from '../InteractiveEduCards';
 import { ATLAS_REGIONS } from '../../data/atlasRegions';
 import type { AnatomyLayer } from './LayerSelector';
 import { Activity } from 'lucide-react';
@@ -24,9 +25,7 @@ const AnatomyAtlas: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalRegionId, setModalRegionId] = useState<string | null>(null);
 
-  // Toolbar toggles
-  const [showTags, setShowTags] = useState(true);
-  const [showHotspots, setShowHotspots] = useState(true);
+  // Panels
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isViewsOpen, setIsViewsOpen] = useState(false);
 
@@ -60,7 +59,7 @@ const AnatomyAtlas: React.FC = () => {
     ATLAS_REGIONS.map(r => ({
       id: r.id,
       name: r.name,
-      clickArea: r.clickArea,
+      clickAreas: r.clickAreas,
     })),
     []
   );
@@ -133,23 +132,11 @@ const AnatomyAtlas: React.FC = () => {
   }, [activeRegionId]);
 
   return (
-    <div className="relative w-full min-h-[600px] rounded-3xl overflow-hidden">
+    <div className="relative w-full pb-4 rounded-3xl overflow-hidden">
       {/* Main Content Area */}
       <div className={`relative transition-all duration-400 ${isZooming ? 'opacity-50 scale-95' : 'opacity-100 scale-100'}`}>
         {atlasState === 'fullBody' ? (
           <div className="relative">
-            {/* Floating Banner (New UX) */}
-            <div className="absolute top-12 right-4 md:right-15 lg:right-24 z-20 flex flex-col items-end pointer-events-none">
-              <div className="bg-white/90 backdrop-blur-md px-5 py-2 rounded-full border border-emerald-100 shadow-xl shadow-emerald-500/10 flex items-center gap-2.5 animate-bounce origin-right">
-                <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
-                  <Activity className="w-3.5 h-3.5" />
-                </div>
-                <p className="text-xs font-extrabold text-slate-800 pointer-events-auto cursor-default">
-                  ¿Te duele algo? <br className="sm:hidden" /><span className="text-emerald-600">Toca el maniquí</span>
-                </p>
-              </div>
-            </div>
-
             <FullBodyView
               regions={regionZones}
               onSelectRegion={handleSelectRegion}
@@ -157,33 +144,52 @@ const AnatomyAtlas: React.FC = () => {
             />
           </div>
         ) : activeRegion ? (
-          <RegionDetailView
-            regionId={activeRegion.id}
-            regionName={activeRegion.name}
-            layers={activeRegion.layers}
-            structures={activeRegion.structures}
-            showTags={showTags}
-            showHotspots={showHotspots}
-            onGoBack={handleGoBack}
-            onViewExercises={handleViewExercises}
-            onStartPreConsulta={handleStartPreConsulta}
-            highlightStructureId={highlightStructureId}
-            initialLayer={initialLayer}
-          />
+          <div className="w-full">
+            <RegionDetailView
+              regionId={activeRegion.id}
+              regionName={activeRegion.name}
+              layers={activeRegion.layers}
+              structures={activeRegion.structures}
+              onGoBack={handleGoBack}
+              onViewExercises={handleViewExercises}
+              onStartPreConsulta={handleStartPreConsulta}
+              highlightStructureId={highlightStructureId}
+              initialLayer={initialLayer}
+            >
+              <AtlasToolbar
+                onOpenSearch={() => setIsSearchOpen(true)}
+                onOpenViews={() => setIsViewsOpen(true)}
+                onCenterView={handleCenterView}
+              />
+            </RegionDetailView>
+          </div>
         ) : null}
-      </div>
 
-      {/* Toolbar (Bottom) */}
-      <div className="flex justify-center mt-4">
-        <AtlasToolbar
-          showTags={showTags}
-          showHotspots={showHotspots}
-          onToggleTags={() => setShowTags(prev => !prev)}
-          onToggleHotspots={() => setShowHotspots(prev => !prev)}
-          onOpenSearch={() => setIsSearchOpen(true)}
-          onOpenViews={() => setIsViewsOpen(true)}
-          onCenterView={handleCenterView}
-        />
+        {/* Toolbar (Only for FullBodyView) */}
+        {atlasState === 'fullBody' && (
+          <div className="flex justify-center mt-3 mb-2 relative z-10">
+            <AtlasToolbar
+              onOpenSearch={() => setIsSearchOpen(true)}
+              onOpenViews={() => setIsViewsOpen(true)}
+              onCenterView={handleCenterView}
+            />
+          </div>
+        )}
+
+        {/* Diccionario del Dolor / Patologías de la Región */}
+        {atlasState === 'regionDetail' && activeRegion && (
+          <div className="mt-4 pt-8 border-t border-slate-200/60 animate-in slide-in-from-bottom-4 fade-in duration-700">
+            <div className="mb-6 text-center">
+              <h3 className="text-xl font-extrabold text-slate-800 tracking-tight">
+                Patologías comunes en {activeRegion.name.toLowerCase()}
+              </h3>
+              <p className="text-sm text-slate-500 mt-2 max-w-xl mx-auto">
+                Toca las tarjetas para conocer las causas y cómo prevenir estas lesiones.
+              </p>
+            </div>
+            <InteractiveEduCards zona={activeRegion.id} />
+          </div>
+        )}
       </div>
 
       {/* Search Panel (Overlay) */}

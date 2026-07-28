@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Dumbbell, ChevronRight, Info, X, Activity } from 'lucide-react';
+import { ArrowLeft, Dumbbell, ChevronRight, Activity } from 'lucide-react';
 import LayerSelector, { type AnatomyLayer } from './LayerSelector';
-import AnatomyLabels from './AnatomyLabels';
+import AnatomyOverlay, { type OverlayStructure } from './AnatomyOverlay';
 
 interface RegionStructure {
   id: string;
@@ -11,7 +11,7 @@ interface RegionStructure {
   type: string;
   description: string;
   function?: string;
-  position: { top: string; left: string };
+  position: { x: number; y: number };
   relatedInjuries: string[];
 }
 
@@ -28,13 +28,12 @@ interface RegionDetailViewProps {
   regionName: string;
   layers: RegionLayers;
   structures: RegionStructure[];
-  showTags: boolean;
-  showHotspots: boolean;
   onGoBack: () => void;
   onViewExercises?: (regionId: string) => void;
   onStartPreConsulta?: (regionId: string) => void;
   highlightStructureId?: string | null;
   initialLayer?: AnatomyLayer;
+  children?: React.ReactNode;
 }
 
 const RegionDetailView: React.FC<RegionDetailViewProps> = ({
@@ -42,18 +41,17 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
   regionName,
   layers,
   structures,
-  showTags,
-  showHotspots,
   onGoBack,
   onViewExercises,
   onStartPreConsulta,
   highlightStructureId,
   initialLayer,
+  children,
 }) => {
   const [activeLayer, setActiveLayer] = useState<AnatomyLayer>(initialLayer || 'skin');
   const [previousLayer, setPreviousLayer] = useState<AnatomyLayer | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const [selectedStructure, setSelectedStructure] = useState<RegionStructure | null>(null);
+  const [selectedStructureId, setSelectedStructureId] = useState<string | null>(null);
   const [imageError, setImageError] = useState<Record<string, boolean>>({});
 
   // Preload all layer images
@@ -70,7 +68,7 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
     setIsTransitioning(true);
     setPreviousLayer(activeLayer);
     setActiveLayer(newLayer);
-    setSelectedStructure(null);
+    setSelectedStructureId(null);
 
     setTimeout(() => {
       setPreviousLayer(null);
@@ -84,7 +82,7 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
       const struct = structures.find(s => s.id === highlightStructureId);
       if (struct) {
         setActiveLayer(struct.layer);
-        setSelectedStructure(struct);
+        setSelectedStructureId(struct.id);
       }
     }
   }, [highlightStructureId, structures]);
@@ -96,12 +94,10 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
     }
   }, [initialLayer]);
 
-  const handleStructureClick = (structure: any) => {
-    const found = structures.find(s => s.id === structure.id);
-    if (found) {
-      setSelectedStructure(prev => prev?.id === found.id ? null : found);
-    }
-  };
+  // Handle structure selection from the overlay
+  const handleStructureSelect = useCallback((structure: OverlayStructure | null) => {
+    setSelectedStructureId(structure?.id || null);
+  }, []);
 
   const layerImages: { layer: AnatomyLayer; src: string }[] = [
     { layer: 'skin', src: layers.skin },
@@ -112,20 +108,12 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
   ];
 
   return (
-    <div className="relative flex flex-col lg:flex-row gap-4 w-full atlas-region-enter">
-      {/* Left: Layer Selector (Desktop) */}
-      <div className="hidden lg:block flex-shrink-0 w-44">
-        <LayerSelector
-          activeLayer={activeLayer}
-          onLayerChange={handleLayerChange}
-          orientation="vertical"
-        />
-      </div>
-
-      {/* Center: Region Image with Labels */}
-      <div className="flex-1 flex flex-col items-center">
+    <div className="relative flex flex-col items-center w-full atlas-region-enter min-h-[500px]">
+      
+      {/* Center: Region Image with SVG Overlay */}
+      <div className="flex-1 flex flex-col items-center w-full max-w-md relative z-10">
         {/* Breadcrumb Navigation */}
-        <div className="flex items-center gap-2 mb-4 self-start">
+        <div className="flex items-center justify-center gap-2 mb-4 w-full text-center">
           <button
             onClick={onGoBack}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold tracking-wider uppercase transition-all"
@@ -140,8 +128,8 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
         </div>
 
         {/* Image Container */}
-        <div className="relative w-full max-w-md mx-auto rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100 border border-slate-200/60 shadow-inner">
-          {/* Stacked Layer Images */}
+        <div className="relative w-full max-w-md mx-auto rounded-2xl overflow-visible bg-gradient-to-b from-slate-50 to-slate-100 border border-slate-200/60 shadow-inner">
+          {/* Stacked Layer Images + SVG Overlay */}
           <div className="relative w-full aspect-square">
             {layerImages.map(({ layer, src }) => {
               const isActive = activeLayer === layer;
@@ -175,22 +163,12 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
               </div>
             )}
 
-            {/* Anatomy Labels Overlay */}
-            <AnatomyLabels
-              structures={structures.map(s => ({
-                id: s.id,
-                name: s.name,
-                nameEn: s.nameEn,
-                type: s.type,
-                description: s.description,
-                layer: s.layer,
-                position: s.position,
-              }))}
+            {/* SVG Overlay con puntos interactivos y popover */}
+            <AnatomyOverlay
+              structures={structures as OverlayStructure[]}
               activeLayer={activeLayer}
-              showTags={showTags}
-              showHotspots={showHotspots}
-              onStructureClick={handleStructureClick}
-              selectedStructureId={selectedStructure?.id || null}
+              onStructureSelect={handleStructureSelect}
+              selectedStructureId={selectedStructureId}
             />
           </div>
         </div>
@@ -226,83 +204,23 @@ const RegionDetailView: React.FC<RegionDetailViewProps> = ({
             </button>
           )}
         </div>
+
+        {/* Toolbar centered with the image */}
+        {children && (
+          <div className="mt-6 w-full flex justify-center relative z-10">
+            {children}
+          </div>
+        )}
       </div>
 
-      {/* Right: Structure Detail Panel */}
-      {selectedStructure && (
-        <div className="lg:w-72 flex-shrink-0 atlas-detail-enter">
-          <div className="bg-white rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden">
-            {/* Header */}
-            <div className="flex items-start justify-between p-4 bg-gradient-to-r from-emerald-50 to-blue-50 border-b border-slate-100">
-              <div className="flex-1">
-                <h4 className="text-sm font-extrabold text-slate-800 leading-tight">
-                  {selectedStructure.name}
-                </h4>
-                <p className="text-[10px] text-slate-400 font-medium mt-0.5 italic">
-                  {selectedStructure.nameEn}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedStructure(null)}
-                className="p-1 rounded-lg hover:bg-white/60 transition-colors"
-              >
-                <X className="h-3.5 w-3.5 text-slate-400" />
-              </button>
-            </div>
-
-            {/* Content */}
-            <div className="p-4 space-y-3">
-              {/* Type Badge */}
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-600 border border-emerald-100">
-                  {selectedStructure.type}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-blue-50 text-blue-600 border border-blue-100">
-                  {selectedStructure.layer}
-                </span>
-              </div>
-
-              {/* Description */}
-              <div>
-                <div className="flex items-center gap-1 mb-1">
-                  <Info className="h-3 w-3 text-slate-400" />
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Descripción</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {selectedStructure.description}
-                </p>
-              </div>
-
-              {/* Function */}
-              {selectedStructure.function && (
-                <div>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Función</span>
-                  <p className="text-xs text-slate-600 leading-relaxed mt-0.5">
-                    {selectedStructure.function}
-                  </p>
-                </div>
-              )}
-
-              {/* Related Injuries */}
-              {selectedStructure.relatedInjuries.length > 0 && (
-                <div>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Lesiones relacionadas</span>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {selectedStructure.relatedInjuries.map((injury, i) => (
-                      <span
-                        key={i}
-                        className="px-2 py-0.5 rounded-full text-[9px] font-medium bg-red-50 text-red-600 border border-red-100"
-                      >
-                        {injury}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Right: Layer Selector (Desktop) */}
+      <div className="hidden lg:block absolute right-0 top-1/2 -translate-y-1/2 -mt-12 w-44 z-20">
+        <LayerSelector
+          activeLayer={activeLayer}
+          onLayerChange={handleLayerChange}
+          orientation="vertical"
+        />
+      </div>
     </div>
   );
 };

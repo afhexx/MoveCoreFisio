@@ -4,7 +4,7 @@ import { RotateCw } from 'lucide-react';
 interface BodyRegionZone {
   id: string;
   name: string;
-  clickArea: { top: string; left: string; width: string; height: string };
+  clickAreas: { top: string; left: string; width: string; height: string }[];
 }
 
 interface FullBodyViewProps {
@@ -64,7 +64,7 @@ const FullBodyView: React.FC<FullBodyViewProps> = ({ regions, onSelectRegion, cl
       </div>
 
       {/* Body Image Container */}
-      <div className="relative w-full max-w-sm mx-auto" style={{ perspective: '1000px' }}>
+      <div className="relative w-full max-w-[340px] sm:max-w-[380px] mx-auto" style={{ perspective: '1000px' }}>
         <div
           className={`relative transition-transform duration-600 ${
             isFlipping ? 'atlas-body-flip' : ''
@@ -83,36 +83,42 @@ const FullBodyView: React.FC<FullBodyViewProps> = ({ regions, onSelectRegion, cl
 
           {/* Clickable Regions Overlay */}
           {regions.map((region) => (
-            <div
-              key={region.id}
-              className="absolute cursor-pointer transition-all duration-300 rounded-2xl group"
-              style={{
-                top: region.clickArea.top,
-                left: region.clickArea.left,
-                width: region.clickArea.width,
-                height: region.clickArea.height,
-              }}
-              onClick={() => handleRegionClick(region.id)}
-              onMouseEnter={() => setHoveredRegion(region.id)}
-              onMouseLeave={() => setHoveredRegion(null)}
-            >
-              {/* Glow effect on hover */}
-              <div className={`absolute inset-0 rounded-2xl transition-all duration-300 ${
-                hoveredRegion === region.id
-                  ? 'bg-emerald-400/20 border-2 border-emerald-400/50 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
-                  : 'bg-transparent border-2 border-transparent hover:border-emerald-300/30'
-              }`} />
+            <React.Fragment key={region.id}>
+              {region.clickAreas.map((area, index) => (
+                <div
+                  key={`${region.id}-${index}`}
+                  className="absolute cursor-pointer transition-all duration-300 rounded-2xl group"
+                  style={{
+                    top: area.top,
+                    left: area.left,
+                    width: area.width,
+                    height: area.height,
+                  }}
+                  onClick={() => handleRegionClick(region.id)}
+                  onMouseEnter={() => setHoveredRegion(region.id)}
+                  onMouseLeave={() => setHoveredRegion(null)}
+                >
+                  {/* Glow effect on hover (Organic Oval Shape) */}
+                  <div className={`absolute inset-0 rounded-[40%] transition-all duration-300 ${
+                    hoveredRegion === region.id
+                      ? 'bg-blue-500/30 blur-md shadow-[0_0_30px_rgba(59,130,246,0.6)]'
+                      : 'bg-transparent'
+                  }`} />
 
-              {/* Region Name Tooltip */}
-              <div className={`absolute left-1/2 -translate-x-1/2 -top-8 px-3 py-1 bg-slate-800 text-white text-[9px] font-bold tracking-wider uppercase rounded-lg whitespace-nowrap transition-all duration-200 ${
-                hoveredRegion === region.id
-                  ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 translate-y-2 pointer-events-none'
-              }`}>
-                {region.name}
-                <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-slate-800" />
-              </div>
-            </div>
+                  {/* Region Name Tooltip (Only on first area to avoid dupes) */}
+                  {index === 0 && (
+                    <div className={`absolute left-1/2 -translate-x-1/2 -top-8 px-3 py-1 bg-slate-800 text-white text-[9px] font-bold tracking-wider uppercase rounded-lg whitespace-nowrap transition-all duration-200 z-50 ${
+                      hoveredRegion === region.id
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-2 pointer-events-none'
+                    }`}>
+                      {region.name}
+                      <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-slate-800" />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </React.Fragment>
           ))}
         </div>
       </div>

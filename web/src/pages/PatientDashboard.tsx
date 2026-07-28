@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase/config';
@@ -10,22 +10,35 @@ import {
   doc, 
   updateDoc, 
   getDoc,
+  addDoc,
   Timestamp 
 } from 'firebase/firestore';
-import { ProgresoPaciente, Ejercicio } from '../firebase/types';
+import { ProgresoPaciente, Ejercicio, RegistroDolorDiario } from '../firebase/types';
 import { 
   Trophy, 
-  Calendar, 
   Clock, 
   Activity, 
-  Dumbbell, 
   FolderHeart, 
   User, 
   ChevronDown, 
   ChevronUp, 
   Video,
-  AlertCircle
+  AlertCircle,
+  HeartPulse,
+  Sparkles,
+  BookOpen,
+  Check,
+  Send
 } from 'lucide-react';
+import { ATLAS_REGIONS } from '../data/atlasRegions';
+import InteractiveEduCards from '../components/InteractiveEduCards';
+
+// ─── Zonas del maniquí con colores por defecto ─────────────────────
+const BODY_ZONES_MAP = ATLAS_REGIONS.map(r => ({
+  id: r.id,
+  name: r.name,
+  clickArea: r.clickAreas[0],
+}));
 
 interface EjercicioAsignadoLocal extends ProgresoPaciente {
   tituloEjercicio: string;
@@ -39,12 +52,25 @@ const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [rutina, setRutina] = useState<EjercicioAsignadoLocal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isFichaOpen, setIsFichaOpen] = useState(true);
+  const [isFichaOpen, setIsFichaOpen] = useState(false);
+  const [isEduOpen, setIsEduOpen] = useState(false);
+  const [eduZona, setEduZona] = useState<string | null>(null);
 
   // Estadísticas del día
   const [completadosHoy, setCompletadosHoy] = useState(0);
   const [totalHoy, setTotalHoy] = useState(0);
 
+  // Registro de dolor diario
+  const [dolorNivel, setDolorNivel] = useState(5);
+  const [dolorZona, setDolorZona] = useState('');
+  const [registrosDolorHoy, setRegistrosDolorHoy] = useState<RegistroDolorDiario[]>([]);
+  const [submittingDolor, setSubmittingDolor] = useState(false);
+  const [dolorRegistradoExito, setDolorRegistradoExito] = useState(false);
+
+  // Racha
+  const [rachaActual, setRachaActual] = useState(0);
+
+  // ─── Fetch rutina del paciente ─────────────────────────────────────
   const fetchPatientRoutine = async () => {
     if (!userProfile) return;
     setLoading(true);
@@ -62,7 +88,6 @@ const PatientDashboard: React.FC = () => {
       for (const d of snapshot.docs) {
         const data = d.data() as ProgresoPaciente;
         
-        // Resolver la referencia del ejercicio para obtener el título y la zona
         let titulo = 'Ejercicio General';
         let zona = 'General';
         let desc = '';
@@ -89,9 +114,7 @@ const PatientDashboard: React.FC = () => {
         });
       }
 
-      // Ordenar por fecha
       list.sort((a, b) => a.fecha.seconds - b.fecha.seconds);
-
       setRutina(list);
 
       // Calcular ejercicios de hoy
@@ -104,6 +127,9 @@ const PatientDashboard: React.FC = () => {
       setTotalHoy(deHoy.length);
       setCompletadosHoy(deHoy.filter(item => item.completado).length);
 
+      // Racha
+      setRachaActual(userProfile.racha_ejercicios || 0);
+
     } catch (error) {
       console.error("Error cargando rutina del paciente:", error);
     } finally {
@@ -111,12 +137,35 @@ const PatientDashboard: React.FC = () => {
     }
   };
 
+  // ─── Fetch registros de dolor del día ──────────────────────────────
+  const fetchDolorHoy = async () => {
+    if (!userProfile) return;
+    try {
+      const hoyStr = new Date().toISOString().split('T')[0];
+      const q = query(
+        collection(db, 'registros_dolor_diario'),
+        where('usuario_id', '==', userProfile.id),
+        where('fecha_str', '==', hoyStr)
+      );
+      const snapshot = await getDocs(q);
+      const registros: RegistroDolorDiario[] = [];
+      snapshot.forEach(d => {
+        registros.push({ id: d.id, ...d.data() } as RegistroDolorDiario);
+      });
+      setRegistrosDolorHoy(registros);
+    } catch (error) {
+      console.error("Error cargando registros de dolor:", error);
+    }
+  };
+
   useEffect(() => {
     fetchPatientRoutine();
+    fetchDolorHoy();
   }, [userProfile]);
 
-  // Completar Ejercicio
+  // ─── Completar Ejercicio ───────────────────────────────────────────
   const handleCompleteExercise = async (itemId: string) => {
+    if (!userProfile) return;
     try {
       const docRef = doc(db, 'progreso_pacientes', itemId);
       await updateDoc(docRef, {
@@ -124,14 +173,67 @@ const PatientDashboard: React.FC = () => {
         fecha: Timestamp.now()
       });
 
-      // Recargar datos
+      // Comprobar si acabamos de completar todos los ejercicios del día
+      const newCompletados = completadosHoy + 1;
+      if (newCompletados >= totalHoy && totalHoy > 0) {
+        // Actualizar racha
+        const userRef = doc(db, 'usuarios', userProfile.id);
+        const ahora = new Date();
+        const ultimaRacha = userProfile.ultima_racha_fecha?.toDate();
+        let nuevaRacha = 1;
+
+        if (ultimaRacha) {
+          const ayer = new Date(ahora);
+          ayer.setDate(ayer.getDate() - 1);
+          const mismaFecha = ultimaRacha.toDateString() === ahora.toDateString();
+          const esAyer = ultimaRacha.toDateString() === ayer.toDateString();
+
+          if (mismaFecha) {
+            nuevaRacha = rachaActual; // Ya completó hoy
+          } else if (esAyer) {
+            nuevaRacha = rachaActual + 1; // Día consecutivo
+          }
+        }
+
+        await updateDoc(userRef, {
+          racha_ejercicios: nuevaRacha,
+          ultima_racha_fecha: Timestamp.now()
+        });
+        setRachaActual(nuevaRacha);
+      }
+
       fetchPatientRoutine();
     } catch (error) {
       console.error("Error al completar ejercicio:", error);
     }
   };
 
-  // Calcular IMC
+  // ─── Registrar Dolor ───────────────────────────────────────────────
+  const handleRegistrarDolor = async () => {
+    if (!userProfile || !dolorZona) return;
+    setSubmittingDolor(true);
+    try {
+      const hoyStr = new Date().toISOString().split('T')[0];
+      await addDoc(collection(db, 'registros_dolor_diario'), {
+        usuario_id: userProfile.id,
+        fecha: Timestamp.now(),
+        fecha_str: hoyStr,
+        zona: dolorZona,
+        nivel: dolorNivel,
+      });
+      setDolorRegistradoExito(true);
+      setTimeout(() => setDolorRegistradoExito(false), 3000);
+      fetchDolorHoy();
+      setDolorZona('');
+      setDolorNivel(5);
+    } catch (error) {
+      console.error("Error registrando dolor:", error);
+    } finally {
+      setSubmittingDolor(false);
+    }
+  };
+
+  // ─── Utilidades ────────────────────────────────────────────────────
   const calcularIMC = () => {
     if (!userProfile?.peso || !userProfile?.estatura) return '0.0';
     const alturaMetros = userProfile.estatura / 100;
@@ -146,223 +248,685 @@ const PatientDashboard: React.FC = () => {
     return 'text-red-500';
   };
 
+  // ─── Calcular colores del maniquí ──────────────────────────────────
+  const zonaColorMap = useMemo(() => {
+    const map: Record<string, { color: string; glow: string; label: string }> = {};
+    
+    // Primero, marcar zonas con dolor registrado hoy
+    registrosDolorHoy.forEach(reg => {
+      const nivel = reg.nivel;
+      if (nivel <= 3) {
+        map[reg.zona] = { color: 'rgba(251, 191, 36, 0.4)', glow: '0 0 12px rgba(251, 191, 36, 0.3)', label: `Dolor leve (${nivel}/10)` };
+      } else if (nivel <= 6) {
+        map[reg.zona] = { color: 'rgba(249, 115, 22, 0.5)', glow: '0 0 15px rgba(249, 115, 22, 0.4)', label: `Dolor moderado (${nivel}/10)` };
+      } else {
+        map[reg.zona] = { color: 'rgba(239, 68, 68, 0.5)', glow: '0 0 18px rgba(239, 68, 68, 0.5)', label: `Dolor intenso (${nivel}/10)` };
+      }
+    });
+
+    // Ahora, si la zona tiene ejercicios completados hoy → verde
+    const hoyStr = new Date().toDateString();
+    const zonasCompletadas = new Set<string>();
+    const zonasAsignadas = new Set<string>();
+
+    rutina.forEach(item => {
+      const itemFecha = item.fecha.toDate();
+      if (itemFecha.toDateString() === hoyStr) {
+        zonasAsignadas.add(item.zonaEjercicio);
+        if (item.completado) {
+          zonasCompletadas.add(item.zonaEjercicio);
+        }
+      }
+    });
+
+    zonasCompletadas.forEach(zona => {
+      // Solo marcar verde si TODOS los ejercicios de esa zona están completados
+      const todosDeZona = rutina.filter(r => r.zonaEjercicio === zona && r.fecha.toDate().toDateString() === hoyStr);
+      const todosCompletados = todosDeZona.every(r => r.completado);
+      if (todosCompletados) {
+        map[zona] = { color: 'rgba(16, 185, 129, 0.45)', glow: '0 0 20px rgba(16, 185, 129, 0.4)', label: '¡Rehabilitado hoy! ✓' };
+      }
+    });
+
+    return map;
+  }, [registrosDolorHoy, rutina]);
+
   const percentProgress = totalHoy > 0 ? Math.round((completadosHoy / totalHoy) * 100) : 0;
-  const dashOffset = 175.9 - (175.9 * percentProgress) / 100;
+
+
+  const getDolorLabel = (nivel: number) => {
+    if (nivel === 0) return 'Sin dolor';
+    if (nivel <= 3) return 'Leve';
+    if (nivel <= 6) return 'Moderado';
+    if (nivel <= 8) return 'Intenso';
+    return 'Severo';
+  };
 
   if (loading) {
     return (
-      <div className="py-20 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-500 mx-auto"></div>
-        <p className="text-slate-500 text-xs font-semibold tracking-wider mt-4">CARGANDO PANEL DE PACIENTE...</p>
+      <div className="flex flex-col items-center justify-center py-24 gap-4">
+        <div className="w-12 h-12 rounded-full border-4 border-teal-100 border-t-teal-500 animate-spin" />
+        <p className="text-slate-400 text-xs font-semibold tracking-widest uppercase">Cargando tu panel...</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12 space-y-8 bg-slate-50 min-h-[85vh] text-left">
+    <div className="min-h-[85vh] bg-[#f4fbf8] text-slate-800 pt-16">
 
-      {/* Banner: Perfil Incompleto */}
-      {userProfile && (!userProfile.cedula || !userProfile.peso || !userProfile.estatura) && (
-        <div className="flex items-center gap-4 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-          <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
-            <AlertCircle className="w-5 h-5 text-amber-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-extrabold text-amber-800">Tu perfil está incompleto</p>
-            <p className="text-xs text-amber-600 mt-0.5">Agrega tu cédula, peso y estatura para que tu fisioterapeuta pueda calcular tu IMC y ver tu ficha completa.</p>
-          </div>
-          <button
-            onClick={() => navigate('/paciente/completar-perfil')}
-            className="flex-shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-colors"
-          >
-            Completar
-          </button>
-        </div>
-      )}
+      {/* ── Layout principal: Sidebar + contenido ───────────── */}
+      <div className="flex">
 
-      {/* Saludo y Progreso Diario */}
-      <div className="grid md:grid-cols-3 gap-6 items-center">
-        <div className="md:col-span-2">
-          <h1 className="text-3xl font-extrabold tracking-wide text-slate-800">¡Hola, {userProfile?.nombre}!</h1>
-          <p className="text-slate-500 text-xs mt-1 font-medium">Completa tu rutina asignada para hoy para acelerar tu recuperación muscular.</p>
-        </div>
-        
-        {/* Anillo de progreso */}
-        <div className="glass-panel p-4 rounded-3xl border border-slate-200 bg-white flex items-center justify-around shadow-sm">
-          <div className="relative h-16 w-16 flex items-center justify-center">
-            <svg className="absolute transform -rotate-90 w-full h-full">
-              <circle cx="32" cy="32" r="28" stroke="currentColor" className="text-slate-100" strokeWidth="4" fill="transparent" />
-              <circle cx="32" cy="32" r="28" stroke="currentColor" className="text-emerald-500" strokeWidth="4" fill="transparent" 
-                strokeDasharray="175.9" strokeDashoffset={dashOffset} />
-            </svg>
-            <span className="text-xs font-extrabold text-emerald-600">{completadosHoy} / {totalHoy}</span>
-          </div>
-          <div className="text-left">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">Progreso Diario</h4>
-            <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase">{percentProgress}% completado</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Ficha de Salud / Expediente Médico Plegable */}
-      <div className="glass-panel rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <button
-          onClick={() => setIsFichaOpen(!isFichaOpen)}
-          className="w-full p-5 flex items-center justify-between font-bold text-slate-800 text-sm md:text-base border-b border-slate-100/50 hover:bg-slate-50 transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <FolderHeart className="h-5 w-5 text-emerald-600" /> Mi Ficha de Salud Kinesiológica
-          </span>
-          {isFichaOpen ? <ChevronUp className="h-5 w-5 text-slate-400" /> : <ChevronDown className="h-5 w-5 text-slate-400" />}
-        </button>
-
-        {isFichaOpen && (
-          <div className="p-6 grid sm:grid-cols-3 gap-6">
-            {/* Info Básica */}
-            <div className="space-y-4 border-b sm:border-b-0 sm:border-r border-slate-150 pb-4 sm:pb-0 sm:pr-4">
-              <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                <User className="h-4 w-4" /> Datos de Identificación
-              </h4>
-              <div className="space-y-1.5 text-xs text-slate-700 font-semibold">
-                <p>Cédula: <span className="text-slate-500 font-medium">{userProfile?.cedula || 'No registrada'}</span></p>
-                <p>Edad: <span className="text-slate-500 font-medium">{userProfile?.edad ? `${userProfile.edad} años` : 'No registrada'}</span></p>
-                <p>Sexo: <span className="text-slate-500 font-medium capitalize">{userProfile?.sexo || 'No registrado'}</span></p>
-              </div>
+        {/* Sidebar glassmórfico — desktop */}
+        <aside className="hidden md:flex flex-col w-64 shrink-0 fixed left-0 top-16 h-[calc(100vh-4rem)] z-20 bg-white/80 backdrop-blur-md border-r border-slate-200/80 shadow-sm p-5 gap-5">
+          {/* Logo brand */}
+          <div className="flex items-center gap-2.5 px-1">
+            <div className="w-8 h-8 rounded-lg bg-teal-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                fitness_center
+              </span>
             </div>
+            <span className="font-extrabold text-lg tracking-tight text-slate-800">
+              MoveCore<span className="text-teal-600">Fisio</span>
+            </span>
+          </div>
 
-            {/* Antropometría e IMC */}
-            <div className="space-y-4 border-b sm:border-b-0 sm:border-r border-slate-150 pb-4 sm:pb-0 sm:pr-4">
-              <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                <Activity className="h-4 w-4" /> Indicadores Físicos
-              </h4>
-              <div className="space-y-1.5 text-xs text-slate-700 font-semibold">
-                <p>Peso: <span className="text-slate-500 font-medium">{userProfile?.peso ? `${userProfile.peso} kg` : 'No registrado'}</span></p>
-                <p>Estatura: <span className="text-slate-500 font-medium">{userProfile?.estatura ? `${userProfile.estatura} cm` : 'No registrada'}</span></p>
-                <p>IMC: <span className={`font-extrabold ${getIMCColor(Number(calcularIMC()))}`}>{calcularIMC()} kg/m²</span></p>
-              </div>
+          {/* Avatar + racha */}
+          <div className="flex items-center gap-3 p-3 bg-slate-50/80 rounded-2xl border border-slate-200/60 shadow-inner">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-white font-extrabold text-base shadow-sm shrink-0">
+              {userProfile?.nombre?.charAt(0).toUpperCase() || 'P'}
             </div>
+            <div className="overflow-hidden">
+              <p className="text-xs font-bold text-slate-800 truncate">{userProfile?.nombre || 'Paciente'}</p>
+              <p className="text-[11px] text-amber-500 font-extrabold flex items-center gap-1">
+                <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
+                {rachaActual} días de racha 🔥
+              </p>
+            </div>
+          </div>
 
-            {/* Diagnóstico Clínico */}
-            <div className="space-y-4">
-              <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                <Trophy className="h-4 w-4 text-emerald-600" /> Diagnóstico Oficial
-              </h4>
-              <div className="space-y-2 text-xs">
-                <p className="font-extrabold text-slate-800 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
-                  {userProfile?.diagnostico || 'Evaluación médica pendiente.'}
+          {/* Nav links */}
+          <nav className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-teal-500 text-white font-bold text-sm shadow-md shadow-teal-500/25 cursor-default">
+              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>home</span>
+              Inicio
+            </div>
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100/80 transition-colors text-sm font-semibold cursor-pointer">
+              <span className="material-symbols-outlined text-[20px]">fitness_center</span>
+              Mi Rutina
+            </div>
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100/80 transition-colors text-sm font-semibold cursor-pointer">
+              <span className="material-symbols-outlined text-[20px]">trending_up</span>
+              Mi Progreso
+            </div>
+            <div
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100/80 transition-colors text-sm font-semibold cursor-pointer"
+              onClick={() => navigate('/paciente/completar-perfil')}
+            >
+              <span className="material-symbols-outlined text-[20px]">person</span>
+              Perfil
+            </div>
+          </nav>
+
+          {/* Stats rápidos */}
+          <div className="mt-auto">
+            <div className="glass-card rounded-2xl p-4 space-y-2 border border-slate-200/80 bg-white/90">
+              <div className="flex justify-between items-center">
+                <p className="text-[10px] font-extrabold text-teal-600 uppercase tracking-wider">Progreso de hoy</p>
+                <span className="text-xs font-bold text-slate-700">{percentProgress}%</span>
+              </div>
+              <div className="h-2 w-full bg-slate-200/80 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full transition-all duration-700"
+                  style={{ width: `${percentProgress}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-slate-400 font-medium">{completadosHoy} de {totalHoy} ejercicios</p>
+            </div>
+          </div>
+        </aside>
+
+        {/* Contenido principal */}
+        <div className="flex-1 md:ml-64 px-4 sm:px-6 md:px-8 py-8 space-y-6 max-w-5xl">
+
+          {/* Banner: Perfil Incompleto */}
+          {userProfile && (!userProfile.cedula || !userProfile.peso || !userProfile.estatura) && (
+            <div className="flex items-center gap-4 p-4.5 rounded-2xl bg-amber-50/90 border border-amber-200 shadow-sm stagger-item">
+              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-amber-900">Tu perfil clínico está incompleto</p>
+                <p className="text-xs text-amber-700 mt-0.5">Agrega tu cédula, peso y estatura para activar tu seguimiento kinesiológico.</p>
+              </div>
+              <button
+                onClick={() => navigate('/paciente/completar-perfil')}
+                className="flex-shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-sm"
+              >
+                Completar
+              </button>
+            </div>
+          )}
+
+          {/* ── Banner de bienvenida estilo Stitch ─────────────────────── */}
+          <section className="glass-card rounded-3xl p-6 md:p-8 relative overflow-hidden shadow-sm bg-gradient-to-r from-teal-50/90 via-emerald-50/50 to-white border border-teal-200/60 stagger-item">
+            <div className="absolute -right-16 -top-16 w-64 h-64 bg-teal-300/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100/80 text-teal-800 text-[11px] font-bold tracking-wider uppercase">
+                  <span className="material-symbols-outlined text-[14px]">volunteer_activism</span>
+                  Portal del Paciente
+                </div>
+                <h1 className="font-display font-extrabold text-2xl md:text-3xl text-slate-800 tracking-tight">
+                  Buenos días, <span className="text-teal-600">{userProfile?.nombre}</span>
+                </h1>
+                <p className="text-slate-500 text-xs md:text-sm max-w-lg leading-relaxed">
+                  Estás en tu plan de rehabilitación personalizada. Monitorea tu progreso y registra tu evolución.
                 </p>
-                {userProfile?.discapacidad && (
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Discapacidad: <span className="text-slate-650 font-extrabold">{userProfile.discapacidad}</span>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/10 text-amber-700 text-xs font-extrabold border border-amber-200/60">
+                    <span className="material-symbols-outlined text-[16px] text-amber-500" style={{ fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
+                    {rachaActual} Días de Racha 🔥
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-500/10 text-teal-700 text-xs font-extrabold border border-teal-200/60">
+                    <span className="material-symbols-outlined text-[16px] text-teal-600" style={{ fontVariationSettings: "'FILL' 1" }}>fitness_center</span>
+                    {completadosHoy}/{totalHoy} Ejercicios de Hoy
+                  </span>
+                </div>
+              </div>
+
+              {/* Anillo de progreso semanal */}
+              <div className="glass-card p-5 rounded-2xl min-w-[210px] shrink-0 bg-white/90 border border-slate-200/80 flex items-center justify-between gap-4 shadow-sm">
+                <div>
+                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">PROGRESO SEMANAL</span>
+                  <span className="text-3xl font-extrabold text-teal-600">{percentProgress}%</span>
+                  <span className="text-[10px] text-slate-400 block mt-0.5">Semana en curso</span>
+                </div>
+                <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                  <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                    <path
+                      className="text-slate-100"
+                      strokeWidth="3.5"
+                      stroke="currentColor"
+                      fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    />
+                    <path
+                      className="text-teal-500 transition-all duration-1000"
+                      strokeDasharray={`${percentProgress}, 100`}
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      stroke="currentColor"
+                      fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    />
+                  </svg>
+                  <span className="material-symbols-outlined text-[18px] text-teal-600 absolute" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    check_circle
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ── Grid: Izquierda (check-in dolor + maniquí) / Derecha (semana + notas) */}
+          <div className="grid md:grid-cols-5 gap-5 items-start">
+
+            {/* Columna izquierda */}
+            <div className="md:col-span-3 space-y-5">
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="glass-card p-3.5 rounded-2xl text-center stagger-item hover:shadow-sm transition-all border border-slate-200/80 bg-white/90">
+                  <span className="material-symbols-outlined text-amber-500 text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
+                  <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mt-1">Racha</p>
+                  <p className="text-xl font-extrabold text-slate-800 mt-0.5">{rachaActual} d</p>
+                </div>
+                <div className="glass-card p-3.5 rounded-2xl text-center stagger-item hover:shadow-sm transition-all border border-slate-200/80 bg-white/90">
+                  <span className="material-symbols-outlined text-teal-600 text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>event_note</span>
+                  <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mt-1">Asignados</p>
+                  <p className="text-xl font-extrabold text-slate-800 mt-0.5">{rutina.length}</p>
+                </div>
+                <div className="glass-card p-3.5 rounded-2xl text-center stagger-item hover:shadow-sm transition-all border border-slate-200/80 bg-white/90">
+                  <span className="material-symbols-outlined text-emerald-500 text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>task_alt</span>
+                  <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mt-1">Completados</p>
+                  <p className="text-xl font-extrabold text-emerald-600 mt-0.5">{rutina.filter(r => r.completado).length}</p>
+                </div>
+                <div className="glass-card p-3.5 rounded-2xl text-center stagger-item hover:shadow-sm transition-all border border-slate-200/80 bg-white/90">
+                  <span className="material-symbols-outlined text-sky-500 text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>trophy</span>
+                  <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mt-1">Adherencia</p>
+                  <p className="text-xl font-extrabold text-slate-800 mt-0.5">
+                    {rutina.length > 0 ? `${Math.round((rutina.filter(r => r.completado).length / rutina.length) * 100)}%` : '0%'}
                   </p>
+                </div>
+              </div>
+
+              {/* Check-in de Dolor EVA Interactivo */}
+              <div className="glass-card rounded-3xl p-5 md:p-6 space-y-4 border border-slate-200/80 bg-white/90 shadow-sm stagger-item">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200/60 flex items-center justify-center text-rose-600 shadow-sm shrink-0">
+                    <HeartPulse className="w-5 h-5 text-rose-500" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-800">Check-in Diario de Dolor (Escala EVA)</h3>
+                    <p className="text-[11px] text-slate-400 font-medium">Reporta cómo evoluciona tu molestia física el día de hoy.</p>
+                  </div>
+                </div>
+
+                {dolorRegistradoExito ? (
+                  <div className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800">
+                    <Check className="w-4 h-4 text-teal-600" />
+                    <p className="text-xs font-bold">¡Registro enviado correctamente a tu fisioterapeuta!</p>
+                  </div>
+                ) : (
+                  <>
+                    <select
+                      value={dolorZona}
+                      onChange={e => setDolorZona(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 text-xs font-bold text-slate-700 bg-slate-50/50 focus:ring-2 focus:ring-teal-400 focus:border-teal-400 outline-none transition-all"
+                    >
+                      <option value="">Selecciona la zona que te duele...</option>
+                      {ATLAS_REGIONS.map(r => (
+                        <option key={r.id} value={r.id}>{r.icon} {r.name}</option>
+                      ))}
+                    </select>
+
+                    <div className="space-y-3 bg-slate-50/60 p-4 rounded-2xl border border-slate-100">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Intensidad de Dolor (0-10)</span>
+                        <span className={`text-xs font-extrabold flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                          dolorNivel <= 3 
+                            ? 'bg-teal-50 text-teal-700 border-teal-200' 
+                            : dolorNivel <= 6 
+                            ? 'bg-amber-50 text-amber-700 border-amber-200' 
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}>
+                          <span className="text-sm">
+                            {dolorNivel <= 2 ? '😊' : dolorNivel <= 4 ? '🙂' : dolorNivel <= 6 ? '😐' : dolorNivel <= 8 ? '😰' : '😭'}
+                          </span>
+                          {dolorNivel}/10 — {getDolorLabel(dolorNivel)}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="10"
+                        value={dolorNivel}
+                        onChange={e => setDolorNivel(Number(e.target.value))}
+                        className="eva-slider w-full cursor-pointer"
+                        style={{
+                          background: `linear-gradient(to right, #10b981 0%, #f59e0b 50%, #f43f5e 100%)`,
+                        }}
+                      />
+                      <div className="flex justify-between text-[9px] text-slate-400 font-extrabold uppercase tracking-wider">
+                        <span>Sin dolor (0)</span><span>Moderado (5)</span><span>Severo (10)</span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={handleRegistrarDolor}
+                      disabled={!dolorZona || submittingDolor}
+                      className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-extrabold tracking-wide shadow-md shadow-rose-500/20 hover:shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {submittingDolor ? 'Guardando...' : 'Registrar mi dolor'}
+                    </button>
+                  </>
+                )}
+
+                {registrosDolorHoy.length > 0 && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Reportes de hoy</p>
+                    {registrosDolorHoy.map((reg, idx) => {
+                      const regionData = ATLAS_REGIONS.find(r => r.id === reg.zona);
+                      return (
+                        <div key={idx} className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/60">
+                          <span className="text-xs font-bold text-slate-700">{regionData?.icon} {regionData?.name || reg.zona}</span>
+                          <span className={`text-xs font-extrabold px-2 py-0.5 rounded-md ${
+                            reg.nivel <= 3 ? 'bg-teal-100 text-teal-700' : reg.nivel <= 6 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'
+                          }`}>
+                            EVA {reg.nivel}/10
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Ficha de Salud plegable */}
+              <div className="glass-card rounded-3xl overflow-hidden border border-slate-200/80 bg-white/90 shadow-sm stagger-item">
+                <button
+                  onClick={() => setIsFichaOpen(!isFichaOpen)}
+                  className="w-full p-4.5 flex items-center justify-between text-slate-800 text-sm font-bold border-b border-slate-100 hover:bg-slate-50/50 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <FolderHeart className="h-4.5 w-4.5 text-teal-600" /> Mi Ficha de Salud Kinesiológica
+                  </span>
+                  {isFichaOpen ? <ChevronUp className="h-4.5 w-4.5 text-slate-400" /> : <ChevronDown className="h-4.5 w-4.5 text-slate-400" />}
+                </button>
+                {isFichaOpen && (
+                  <div className="p-5 grid sm:grid-cols-3 gap-5 bg-slate-50/30">
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <User className="h-3.5 w-3.5" /> Identificación
+                      </h4>
+                      <div className="space-y-1 text-xs text-slate-700 font-semibold">
+                        <p>Cédula: <span className="text-slate-500 font-normal">{userProfile?.cedula || 'No registrada'}</span></p>
+                        <p>Edad: <span className="text-slate-500 font-normal">{userProfile?.edad ? `${userProfile.edad} años` : 'No registrada'}</span></p>
+                        <p>Sexo: <span className="text-slate-500 font-normal capitalize">{userProfile?.sexo || 'No registrado'}</span></p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <Activity className="h-3.5 w-3.5" /> Indicadores
+                      </h4>
+                      <div className="space-y-1 text-xs text-slate-700 font-semibold">
+                        <p>Peso: <span className="text-slate-500 font-normal">{userProfile?.peso ? `${userProfile.peso} kg` : 'No registrado'}</span></p>
+                        <p>Estatura: <span className="text-slate-500 font-normal">{userProfile?.estatura ? `${userProfile.estatura} cm` : 'No registrada'}</span></p>
+                        <p>IMC: <span className={`font-bold ${getIMCColor(Number(calcularIMC()))}`}>{calcularIMC()} kg/m²</span></p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <Trophy className="h-3.5 w-3.5 text-teal-600" /> Diagnóstico
+                      </h4>
+                      <p className="text-xs font-bold text-slate-800 bg-teal-50 border border-teal-200/60 p-3 rounded-xl">
+                        {userProfile?.diagnostico || 'Evaluación médica pendiente.'}
+                      </p>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
-          </div>
-        )}
-      </div>
 
-      {/* Tarjetas de Resumen de Racha */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <div className="glass-panel p-4 rounded-2xl border border-slate-200 bg-white text-center shadow-sm">
-          <Calendar className="h-5 w-5 mx-auto text-emerald-650 mb-2" />
-          <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Tratamiento Activo</h4>
-          <p className="text-lg font-extrabold text-slate-800 mt-0.5">{rutina.length} Asignados</p>
-        </div>
-        <div className="glass-panel p-4 rounded-2xl border border-slate-200 bg-white text-center shadow-sm">
-          <Clock className="h-5 w-5 mx-auto text-blue-600 mb-2" />
-          <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Completados</h4>
-          <p className="text-lg font-extrabold text-emerald-600 mt-0.5">{rutina.filter(r => r.completado).length}</p>
-        </div>
-        <div className="glass-panel p-4 rounded-2xl border border-slate-200 bg-white text-center shadow-sm col-span-2 sm:col-span-1">
-          <Trophy className="h-5 w-5 mx-auto text-yellow-500 mb-2" />
-          <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Adherencia</h4>
-          <p className="text-lg font-extrabold text-slate-800 mt-0.5">
-            {rutina.length > 0 ? `${Math.round((rutina.filter(r => r.completado).length / rutina.length) * 100)}%` : '0%'}
-          </p>
-        </div>
-      </div>
+            {/* Columna derecha */}
+            <div className="md:col-span-2 space-y-5">
 
-      {/* Lista de Ejercicios del Día */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
-          <Dumbbell className="h-5 w-5 text-emerald-600" /> Mi Plan de Recuperación
-        </h3>
-
-        {rutina.length === 0 ? (
-          <div className="p-8 rounded-3xl border border-slate-200 bg-white text-center text-slate-400 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-wider">AÚN NO TIENES EJERCICIOS ASIGNADOS</p>
-            <p className="text-[10px] text-slate-400 mt-1 font-semibold">Tu fisioterapeuta registrará tus rutinas de rehabilitación en esta pantalla.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {rutina.map((item) => {
-              const itemFecha = item.fecha.toDate();
-              const fechaFormateada = itemFecha.toLocaleDateString('es-ES', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric'
-              });
-              
-              return (
-                <div 
-                  key={item.id}
-                  className={`p-4 rounded-3xl border transition-all flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${
-                    item.completado 
-                      ? 'bg-emerald-50 border-emerald-100 text-emerald-700' 
-                      : 'glass-panel border-slate-200 bg-white shadow-sm'
-                  }`}
-                >
-                  <div className="flex items-start gap-4">
-                    <div className={`p-3 rounded-2xl shrink-0 ${item.completado ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
-                      <Activity className="h-5 w-5" />
-                    </div>
-                    <div className="text-left space-y-1">
-                      <h4 className={`text-sm font-extrabold ${item.completado ? 'text-emerald-800/60 line-through' : 'text-slate-800'}`}>
-                        {item.tituloEjercicio}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 leading-snug line-clamp-1">{item.descripcionEjercicio}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-[9px] text-slate-400 font-bold uppercase tracking-wider">
-                        <span className="inline-flex px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{item.zonaEjercicio}</span>
-                        <span>•</span>
-                        <span>Programado: {fechaFormateada}</span>
-                      </div>
-                    </div>
-                  </div>
- 
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    {item.completado ? (
-                      <span className="px-3 py-1.5 rounded-lg bg-emerald-100 border border-emerald-200 text-emerald-600 text-xs font-bold uppercase tracking-wider">
-                        Completado
-                      </span>
-                    ) : (
-                      <>
-                        {item.multimediaUrl && (
-                          <a 
-                            href={item.multimediaUrl} 
-                            target="_blank" 
-                            rel="noreferrer"
-                            className="p-2 rounded-xl bg-slate-100 border border-slate-200 hover:bg-slate-200 hover:text-slate-800 text-slate-500 transition-all"
-                            title="Ver Video Instructivo"
-                          >
-                            <Video className="h-4.5 w-4.5" />
-                          </a>
-                        )}
-                        <button 
-                          onClick={() => handleCompleteExercise(item.id)}
-                          className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all shadow-md"
-                        >
-                          Iniciar
-                        </button>
-                      </>
-                    )}
-                  </div>
+              {/* Maniquí de recuperación */}
+              <div className="glass-card rounded-3xl p-5 border border-slate-200/80 bg-white/90 shadow-sm">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="material-symbols-outlined text-teal-600 text-[18px]">body_system</span>
+                  <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Mi Cuerpo en Recuperación</h3>
                 </div>
-              );
-            })}
+                <div className="relative w-full max-w-[190px] mx-auto py-2">
+                  <img
+                    src="/atlas/body-front-skin.png"
+                    alt="Mi cuerpo en recuperación"
+                    className="w-full h-auto object-contain select-none opacity-90"
+                    draggable={false}
+                  />
+                  {BODY_ZONES_MAP.map(zone => {
+                    const estado = zonaColorMap[zone.id];
+                    if (!estado) return null;
+                    return (
+                      <div
+                        key={zone.id}
+                        className="absolute rounded-2xl transition-all duration-700 cursor-default group"
+                        style={{
+                          top: zone.clickArea?.top,
+                          left: zone.clickArea?.left,
+                          width: zone.clickArea?.width,
+                          height: zone.clickArea?.height,
+                          backgroundColor: estado.color,
+                          boxShadow: estado.glow,
+                        }}
+                        title={estado.label}
+                      >
+                        <div className="absolute left-1/2 -translate-x-1/2 -top-7 px-2 py-1 bg-slate-800 text-white text-[8px] font-bold tracking-wider rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-30 shadow-md">
+                          {estado.label}
+                          <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-slate-800" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 justify-center">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Dolor
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" /> Moderado
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                    <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block" /> Rehabilitado
+                  </span>
+                </div>
+              </div>
+
+              {/* Weekly Compliance Widget (Stitch Style) */}
+              <div className="glass-card rounded-3xl p-5 border border-slate-200/80 bg-white/90 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Esta Semana</h3>
+                  <span className="text-[10px] font-bold text-teal-600 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200/50">
+                    Compliance 7 días
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5 text-center">
+                  {['L','M','X','J','V','S','D'].map(d => (
+                    <div key={d} className="text-[10px] font-extrabold text-slate-400 mb-1">{d}</div>
+                  ))}
+                  {Array.from({ length: 7 }, (_, i) => {
+                    const day = new Date();
+                    day.setDate(day.getDate() - day.getDay() + i + 1);
+                    const isToday = day.toDateString() === new Date().toDateString();
+                    const dayStr = day.toDateString();
+                    const hasCompleted = rutina.some(r => r.completado && r.fecha.toDate().toDateString() === dayStr);
+                    return (
+                      <div
+                        key={i}
+                        className={`w-8 h-8 rounded-full mx-auto flex items-center justify-center text-xs font-bold transition-all ${
+                          isToday
+                            ? 'bg-teal-500 text-white shadow-md shadow-teal-500/30 ring-2 ring-teal-300'
+                            : hasCompleted
+                            ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                            : 'bg-slate-100 text-slate-400'
+                        }`}
+                      >
+                        {hasCompleted ? '✓' : day.getDate()}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Notas del Fisioterapeuta (Stitch component) */}
+              <div className="glass-card rounded-3xl p-5 border border-teal-200/60 bg-gradient-to-br from-teal-50/60 to-white shadow-sm space-y-2">
+                <div className="flex items-center gap-2 text-teal-700">
+                  <span className="material-symbols-outlined text-[18px]">chat_bubble</span>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider">Notas del Fisioterapeuta</h4>
+                </div>
+                <p className="text-xs text-slate-600 italic leading-relaxed bg-white/80 p-3 rounded-2xl border border-teal-100">
+                  "Recuerda realizar cada serie manteniendo respiración diafragmática. Si el dolor supera EVA 6, suspende la serie."
+                </p>
+                <p className="text-[10px] text-teal-600 font-bold text-right">— Dr. Fisioterapeuta Asignado</p>
+              </div>
+
+            </div>
           </div>
-        )}
+
+          {/* ── Lista de ejercicios (Rediseñada estilo Stitch) ───────────────────────── */}
+          <section className="space-y-4 pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display font-extrabold text-xl text-slate-800 flex items-center gap-2 tracking-tight">
+                  <span className="material-symbols-outlined text-teal-600 text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>fitness_center</span>
+                  Rutina de Hoy
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">Ejercicios prescritos para tu tratamiento activo</p>
+              </div>
+              <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/60 text-xs font-extrabold">
+                {totalHoy} Ejercicios
+              </span>
+            </div>
+
+            {rutina.length === 0 ? (
+              <div className="glass-card p-10 rounded-3xl text-center border border-slate-200/80 bg-white/90">
+                <span className="material-symbols-outlined text-slate-300 text-[48px] block mb-3">fitness_center</span>
+                <p className="text-sm font-extrabold text-slate-600 uppercase tracking-wider">Aún no tienes ejercicios asignados</p>
+                <p className="text-xs text-slate-400 mt-1">Tu fisioterapeuta registrará tu rutina kinesiológica aquí.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4">
+                {rutina.map(item => {
+                  const itemFecha = item.fecha.toDate();
+                  const fechaFormateada = itemFecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+                  return (
+                    <article
+                      key={item.id}
+                      className={`glass-card rounded-3xl p-5 flex flex-col sm:flex-row gap-5 items-start transition-all hover:-translate-y-0.5 hover:shadow-md border border-slate-200/80 ${
+                        item.completado ? 'bg-emerald-50/70 border-emerald-200/80' : 'bg-white/90'
+                      }`}
+                    >
+                      {/* Thumbnail / ícono */}
+                      <div className={`w-full sm:w-36 h-28 rounded-2xl overflow-hidden flex-shrink-0 flex items-center justify-center relative shadow-inner ${
+                        item.completado ? 'bg-emerald-100' : 'bg-slate-100'
+                      }`}>
+                        <span
+                          className={`material-symbols-outlined text-[52px] ${item.completado ? 'text-emerald-500' : 'text-slate-400'}`}
+                          style={{ fontVariationSettings: "'FILL' 1" }}
+                        >
+                          {item.completado ? 'task_alt' : 'accessibility_new'}
+                        </span>
+                        <div className="absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold px-2.5 py-0.5 rounded-lg flex items-center gap-1 shadow-sm">
+                          <Clock className="w-3 h-3" />
+                          {item.completado ? 'Hecho ✓' : 'Pendiente'}
+                        </div>
+                      </div>
+
+                      {/* Info */}
+                      <div className="flex-1 w-full">
+                        <div className="flex justify-between items-start gap-2">
+                          <div>
+                            <span className={`inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider mb-1.5 ${
+                              item.completado ? 'bg-emerald-100 text-emerald-700' : 'bg-teal-50 text-teal-700 border border-teal-200/60'
+                            }`}>
+                              {item.zonaEjercicio}
+                            </span>
+                            <h3 className={`font-extrabold text-base ${
+                              item.completado ? 'text-emerald-800 line-through' : 'text-slate-800'
+                            }`}>
+                              {item.tituloEjercicio}
+                            </h3>
+                          </div>
+                          {item.completado ? (
+                            <span className="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold">✓ Completado</span>
+                          ) : (
+                            <button
+                              onClick={() => handleCompleteExercise(item.id)}
+                              className="shrink-0 w-9 h-9 rounded-xl border-2 border-slate-200 flex items-center justify-center text-slate-300 hover:border-teal-500 hover:text-teal-500 hover:bg-teal-50 transition-all active:scale-95"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{item.descripcionEjercicio}</p>
+                        
+                        {/* Metadatos de series y repeticiones */}
+                        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
+                          <span className="bg-slate-100 px-2.5 py-1 rounded-lg">3 Series × 12 Reps</span>
+                          <span className="bg-slate-100 px-2.5 py-1 rounded-lg">Descanso 30s</span>
+                          <span className="text-slate-400 font-normal ml-auto">Programado: {fechaFormateada}</span>
+                        </div>
+
+                        {/* Controles si no completado */}
+                        {!item.completado && (
+                          <div className="mt-4 flex items-center gap-3">
+                            {item.multimediaUrl && (
+                              <a
+                                href={item.multimediaUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 text-xs font-bold transition-all shadow-sm"
+                                title="Ver Video"
+                              >
+                                <Video className="h-3.5 w-3.5 text-teal-600" />
+                                Ver demostración
+                              </a>
+                            )}
+                            <button
+                              onClick={() => handleCompleteExercise(item.id)}
+                              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 active:scale-95"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">play_arrow</span>
+                              Iniciar Ejercicio
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* ── Diccionario del Dolor ─────────────────────── */}
+          <section className="glass-card rounded-3xl overflow-hidden border border-slate-200/80 bg-white/90 shadow-sm">
+            <button
+              onClick={() => {
+                setIsEduOpen(!isEduOpen);
+                if (!isEduOpen && registrosDolorHoy.length > 0 && !eduZona) {
+                  setEduZona(registrosDolorHoy[0].zona);
+                }
+              }}
+              className="w-full p-5 flex items-center justify-between text-slate-800 border-b border-slate-100 hover:bg-slate-50/50 transition-colors"
+            >
+              <span className="flex items-center gap-2 font-extrabold text-sm">
+                <BookOpen className="h-4.5 w-4.5 text-teal-600" />
+                Diccionario del Dolor — Educa y Entiende tu Cuerpo
+              </span>
+              {isEduOpen ? <ChevronUp className="h-4.5 w-4.5 text-slate-400" /> : <ChevronDown className="h-4.5 w-4.5 text-slate-400" />}
+            </button>
+            {isEduOpen && (
+              <div className="p-6 space-y-4">
+                <p className="text-xs text-slate-500">
+                  Selecciona una zona anatómica para descubrir las posibles causas de tu dolor.{' '}
+                  <span className="text-teal-600 font-bold">Toca las tarjetas para girarlas.</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ATLAS_REGIONS.map(r => (
+                    <button
+                      key={r.id}
+                      onClick={() => setEduZona(r.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-all ${
+                        eduZona === r.id
+                          ? 'bg-teal-500 text-white shadow-md shadow-teal-500/25'
+                          : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                      }`}
+                    >
+                      {r.icon} {r.name}
+                    </button>
+                  ))}
+                </div>
+                {eduZona && <InteractiveEduCards zona={eduZona} />}
+              </div>
+            )}
+          </section>
+
+        </div>
       </div>
+
+      {/* Bottom Nav mobile */}
+      <nav className="md:hidden fixed bottom-0 w-full bg-white/90 backdrop-blur-lg border-t border-slate-200/80 flex justify-around items-center py-2 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <a href="#" className="flex flex-col items-center gap-0.5 p-2 text-teal-600">
+          <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>home</span>
+          <span className="text-[9px] font-bold">Inicio</span>
+        </a>
+        <a href="#" className="flex flex-col items-center gap-0.5 p-2 text-slate-400">
+          <span className="material-symbols-outlined text-[22px]">fitness_center</span>
+          <span className="text-[9px] font-bold">Rutina</span>
+        </a>
+        <a href="#" className="flex flex-col items-center gap-0.5 p-2 text-slate-400">
+          <span className="material-symbols-outlined text-[22px]">trending_up</span>
+          <span className="text-[9px] font-bold">Progreso</span>
+        </a>
+        <button onClick={() => navigate('/paciente/completar-perfil')} className="flex flex-col items-center gap-0.5 p-2 text-slate-400">
+          <span className="material-symbols-outlined text-[22px]">person</span>
+          <span className="text-[9px] font-bold">Perfil</span>
+        </button>
+      </nav>
     </div>
   );
 };

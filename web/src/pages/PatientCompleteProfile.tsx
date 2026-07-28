@@ -101,7 +101,7 @@ const PatientCompleteProfile: React.FC = () => {
 
   // ── Formulario ─────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-[85vh] flex items-start justify-center px-4 py-12 bg-slate-50">
+    <div className="min-h-[85vh] flex items-start justify-center px-4 py-12 pt-24 bg-[#f4fbf8]">
       <div className="w-full max-w-xl">
 
         {/* Header */}

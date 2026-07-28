@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { collection, getDocs, doc, query, where, updateDoc, addDoc, Timestamp } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Usuario, Ejercicio, ProgresoPaciente } from '../firebase/types';
+import { Usuario, Ejercicio, ProgresoPaciente, RegistroDolorDiario } from '../firebase/types';
+import { generatePdfReport } from '../utils/generatePdfReport';
 import { 
   Users, 
   UserCheck, 
@@ -11,7 +12,12 @@ import {
   PlusCircle,
   FolderHeart,
   Save,
-  CheckCircle2
+  CheckCircle2,
+  Flame,
+  Sparkles,
+  HeartPulse,
+  Download,
+  Wand2
 } from 'lucide-react';
 
 const AdminRoutineAssigner: React.FC = () => {
@@ -43,6 +49,16 @@ const AdminRoutineAssigner: React.FC = () => {
   const [assigningRoutine, setAssigningRoutine] = useState(false);
   const [msgClinica, setMsgClinica] = useState('');
   const [msgRutina, setMsgRutina] = useState('');
+
+  // Historial de dolor del paciente
+  const [dolorHistorial, setDolorHistorial] = useState<RegistroDolorDiario[]>([]);
+
+  // PDF generation
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+
+  // Smart routine
+  const [smartLoading, setSmartLoading] = useState(false);
+  const [smartMsg, setSmartMsg] = useState('');
 
   // Cargar pacientes y ejercicios
   const loadData = async () => {
@@ -135,7 +151,28 @@ const AdminRoutineAssigner: React.FC = () => {
       }
     };
 
+    // Cargar historial de dolor
+    const loadDolorHistorial = async () => {
+      try {
+        const qDolor = query(
+          collection(db, 'registros_dolor_diario'),
+          where('usuario_id', '==', selectedPatient.id)
+        );
+        const snap = await getDocs(qDolor);
+        const registros: RegistroDolorDiario[] = [];
+        snap.forEach(d => {
+          registros.push({ id: d.id, ...d.data() } as RegistroDolorDiario);
+        });
+        // Sort by fecha descending
+        registros.sort((a, b) => b.fecha.seconds - a.fecha.seconds);
+        setDolorHistorial(registros.slice(0, 20)); // last 20 entries
+      } catch (error) {
+        console.error('Error cargando dolor historial:', error);
+      }
+    };
+
     loadPatientStats();
+    loadDolorHistorial();
     setSelectedExercises(new Set());
   }, [selectedPatient]);
 
@@ -229,6 +266,99 @@ const AdminRoutineAssigner: React.FC = () => {
       alert("Error al asignar la rutina.");
     } finally {
       setAssigningRoutine(false);
+    }
+  };
+
+  // ─── Generador Inteligente de Rutinas ────────────────────────────
+  const handleSmartRoutine = () => {
+    if (!selectedPatient || exercises.length === 0) return;
+    setSmartLoading(true);
+    setSmartMsg('');
+
+    // Intentar detectar la zona del diagnóstico
+    const diagLower = (diagnostico || '').toLowerCase();
+    const zonaMap: Record<string, string[]> = {
+      'rodilla': ['rodilla', 'rotulian', 'menisco', 'cruzado', 'condromalacia'],
+      'hombro': ['hombro', 'manguito', 'subacromial', 'glenohumeral'],
+      'lumbar': ['lumbar', 'lumbalgia', 'hernia discal', 'ciática', 'ciatic'],
+      'cuello': ['cuello', 'cervical', 'cervicalgia', 'tortícolis'],
+      'tobillo': ['tobillo', 'esguince', 'aquíle', 'peroné'],
+      'cadera': ['cadera', 'trocanter', 'femoral', 'coxartrosis'],
+      'dorsal': ['dorsal', 'dorsalgia', 'trapecio', 'escapular'],
+      'codo': ['codo', 'epicondilitis', 'epitrocle'],
+      'muneca': ['muñeca', 'túnel carpiano', 'carpio', 'quervain'],
+      'pie': ['pie', 'fascitis', 'plantar', 'metatars', 'espolón'],
+      'cabeza': ['cabeza', 'cefalea', 'migraña', 'atm'],
+    };
+
+    let zonaDetectada = '';
+    for (const [zona, keywords] of Object.entries(zonaMap)) {
+      if (keywords.some(kw => diagLower.includes(kw))) {
+        zonaDetectada = zona;
+        break;
+      }
+    }
+
+    // Buscar ejercicios que coincidan con la zona detectada
+    let candidatos = zonaDetectada
+      ? exercises.filter(ex => ex.zona_anatomica.toLowerCase() === zonaDetectada)
+      : exercises;
+
+    // Si no hay suficientes en la zona exacta, tomar de cualquier zona
+    if (candidatos.length < 3) {
+      candidatos = exercises;
+    }
+
+    // Seleccionar hasta 4 ejercicios aleatorios
+    const shuffled = [...candidatos].sort(() => Math.random() - 0.5);
+    const selected = shuffled.slice(0, Math.min(4, shuffled.length));
+    const newSet = new Set(selected.map(e => e.id));
+
+    setSelectedExercises(newSet);
+    setSmartMsg(zonaDetectada
+      ? `✨ ${newSet.size} ejercicios sugeridos para zona "${zonaDetectada}" basado en el diagnóstico.`
+      : `✨ ${newSet.size} ejercicios sugeridos del catálogo general.`
+    );
+    setTimeout(() => setSmartMsg(''), 5000);
+    setSmartLoading(false);
+  };
+
+  // ─── Generar PDF Epicrisis ───────────────────────────────────────
+  const handleGeneratePdf = async () => {
+    if (!selectedPatient) return;
+    setGeneratingPdf(true);
+    try {
+      const adherencia = totalAsignados > 0 ? Math.round((totalCompletados / totalAsignados) * 100) : 0;
+      await generatePdfReport({
+        paciente: {
+          nombre: selectedPatient.nombre,
+          cedula: selectedPatient.cedula,
+          edad: selectedPatient.edad,
+          sexo: selectedPatient.sexo,
+          peso: selectedPatient.peso,
+          estatura: selectedPatient.estatura,
+          diagnostico: selectedPatient.diagnostico,
+          historial_clinico: selectedPatient.historial_clinico,
+          discapacidad: selectedPatient.discapacidad,
+        },
+        estadisticas: {
+          totalAsignados,
+          totalCompletados,
+          adherencia,
+          rachaActual: selectedPatient.racha_ejercicios || 0,
+        },
+        dolorHistorial: dolorHistorial.map(d => ({
+          fecha: d.fecha_str,
+          zona: d.zona,
+          nivel: d.nivel,
+        })),
+        fisioterapeuta: 'Rumi Fisio Center',
+      });
+    } catch (error) {
+      console.error('Error generando PDF:', error);
+      alert('Error al generar el PDF.');
+    } finally {
+      setGeneratingPdf(false);
     }
   };
 
@@ -488,6 +618,58 @@ const AdminRoutineAssigner: React.FC = () => {
                     })}
                   </div>
                 </div>
+
+                {/* ─── Historial de Dolor Registrado ────────────── */}
+                {dolorHistorial.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+                      <HeartPulse className="h-3.5 w-3.5 text-rose-500" /> Historial de Dolor Reportado
+                    </span>
+                    <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 space-y-1.5 max-h-[200px] overflow-y-auto">
+                      {dolorHistorial.map((reg, idx) => (
+                        <div key={idx} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-slate-100">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[9px] font-bold text-slate-400">{reg.fecha_str}</span>
+                            <span className="text-[10px] font-bold text-slate-600 capitalize">{reg.zona}</span>
+                          </div>
+                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                            reg.nivel <= 3 ? 'bg-emerald-100 text-emerald-600' :
+                            reg.nivel <= 6 ? 'bg-amber-100 text-amber-600' :
+                            'bg-red-100 text-red-600'
+                          }`}>
+                            {reg.nivel}/10
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ─── Racha del Paciente ──────────────────────── */}
+                <div className="flex items-center gap-3 p-3 bg-orange-50 border border-orange-200 rounded-2xl">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center shadow-md">
+                    <Flame className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-[9px] font-extrabold text-orange-600 uppercase tracking-wider">Racha del Paciente</p>
+                    <p className="text-lg font-extrabold text-slate-800">{selectedPatient.racha_ejercicios || 0} días 🔥</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* ─── Botón PDF Epicrisis ─────────────────────── */}
+              <div className="glass-panel p-4 rounded-3xl border border-slate-200 bg-white shadow-sm">
+                <button
+                  onClick={handleGeneratePdf}
+                  disabled={generatingPdf}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-extrabold uppercase tracking-wider hover:shadow-lg hover:shadow-blue-500/25 transition-all disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" />
+                  {generatingPdf ? 'Generando PDF...' : 'Descargar Epicrisis PDF'}
+                </button>
+                <p className="text-[9px] text-slate-400 font-medium text-center mt-2">
+                  Genera un reporte clínico profesional con la ficha, progreso y dolor del paciente.
+                </p>
               </div>
 
             </div>
@@ -497,6 +679,23 @@ const AdminRoutineAssigner: React.FC = () => {
               <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Dumbbell className="h-4.5 w-4.5 text-emerald-600" /> Prescribir Ejercicios
               </h3>
+
+              {/* Botón Autogenerar Rutina Inteligente */}
+              <button
+                onClick={handleSmartRoutine}
+                disabled={smartLoading || exercises.length === 0}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 text-white text-[10px] font-extrabold uppercase tracking-wider hover:shadow-lg hover:shadow-purple-500/25 transition-all disabled:opacity-40"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                {smartLoading ? 'Analizando...' : 'Autogenerar Rutina Inteligente'}
+              </button>
+
+              {smartMsg && (
+                <div className="p-2.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-[10px] font-bold flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{smartMsg}</span>
+                </div>
+              )}
 
               {msgRutina && (
                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 text-xs font-bold flex items-center gap-2">

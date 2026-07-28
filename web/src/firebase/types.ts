@@ -39,6 +39,12 @@ export interface Usuario {
   // --- CONTROL LEGAL / ÉTICO ---
   acepto_politicas?: boolean;
   fecha_aceptacion?: Timestamp;
+
+  // --- GAMIFICACIÓN: Racha de Ejercicios ---
+  /** Número de días consecutivos con rutina completada al 100% */
+  racha_ejercicios?: number;
+  /** Fecha del último día en que se completó la racha */
+  ultima_racha_fecha?: Timestamp;
 }
 
 /**
@@ -128,4 +134,23 @@ export interface ArticuloRevista {
   /** Temática del artículo. Ej. 'prevencion', 'nutricion', 'estiramientos' */
   categoria: string;
   fecha_publicacion: Timestamp;
+}
+
+/**
+ * Registro diario del nivel de dolor autoreportado por el paciente.
+ * Se usa para seguimiento clínico y gamificación visual del maniquí.
+ * Colección: `/registros_dolor_diario`
+ */
+export interface RegistroDolorDiario {
+  id?: string;
+  /** UID del paciente */
+  usuario_id: string;
+  /** Timestamp del momento del registro */
+  fecha: Timestamp;
+  /** String legible de la fecha para queries rápidas. Ej: '2026-06-21' */
+  fecha_str: string;
+  /** ID de la zona anatómica donde siente dolor (ej. 'rodilla', 'lumbar') */
+  zona: string;
+  /** Nivel de dolor del 0 al 10 autoreportado */
+  nivel: number;
 }

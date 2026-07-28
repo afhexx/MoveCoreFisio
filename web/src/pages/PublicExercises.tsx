@@ -64,7 +64,7 @@ const PublicExercises: React.FC = () => {
   const filtered = activeZone === 'todos' ? exercises : exercises.filter(e => e.zona_anatomica === activeZone);
 
   return (
-    <div className="min-h-[85vh] bg-slate-50">
+    <div className="min-h-[85vh] bg-[#f4fbf8] pt-20">
 
       {/* ─── Hero Banner ─────────────────────────────────────────────── */}
       <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 py-20 px-6">

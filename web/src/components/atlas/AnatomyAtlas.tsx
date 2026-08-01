@@ -9,7 +9,6 @@ import PublicOnboardingModal from './PublicOnboardingModal';
 import InteractiveEduCards from '../InteractiveEduCards';
 import { ATLAS_REGIONS } from '../../data/atlasRegions';
 import type { AnatomyLayer } from './LayerSelector';
-import { Activity } from 'lucide-react';
 
 type AtlasState = 'fullBody' | 'regionDetail';
 

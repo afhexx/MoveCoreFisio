@@ -14,10 +14,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
   // Pantalla de carga mientras se recupera la sesión de Firebase
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-bg flex items-center justify-center">
+      <div className="min-h-screen bg-[#f4fbf8] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-neon-green"></div>
-          <p className="text-gray-400 text-sm font-semibold tracking-wider">CARGANDO REHABILITACIÓN...</p>
+          <div className="w-12 h-12 rounded-full border-4 border-teal-100 border-t-teal-500 animate-spin" />
+          <p className="text-slate-500 text-xs font-extrabold tracking-widest uppercase">Cargando Rehabilitación...</p>
         </div>
       </div>
     );

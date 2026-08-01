@@ -87,6 +87,16 @@ export interface ProgresoPaciente {
   completado: boolean;
   /** Observaciones, comentarios sobre dolor o sensaciones durante la ejecución */
   observaciones: string;
+
+  // --- PARÁMETROS DE PRESCRIPCIÓN MÉDICA ---
+  /** Número de series prescritas por el fisioterapeuta. Ej. 3 */
+  series?: number;
+  /** Número de repeticiones por serie. Ej. 12 */
+  repeticiones?: number;
+  /** Tiempo de descanso en segundos entre series. Ej. 45 */
+  descanso_segundos?: number;
+  /** Indicaciones específicas del fisioterapeuta para este ejercicio */
+  indicaciones?: string;
 }
 
 /**
@@ -131,9 +141,17 @@ export interface ArticuloRevista {
   autor: string;
   /** Contenido del artículo en formato Markdown o HTML */
   contenido: string;
-  /** Temática del artículo. Ej. 'prevencion', 'nutricion', 'estiramientos' */
+  /** Temática del artículo. Ej. 'prevencion', 'nutricion', 'estiramientos', 'casos_clinicos' */
   categoria: string;
   fecha_publicacion: Timestamp;
+
+  // --- RECURSO MULTIMEDIA / DOCUMENTO ADJUNTO ---
+  /** URL del archivo PDF (libro, proyecto, paper) en Firebase Storage */
+  pdf_url?: string;
+  /** Nombre original del archivo PDF */
+  pdf_nombre?: string;
+  /** Tamaño del archivo formateado (ej. '14.2 MB') */
+  pdf_size?: string;
 }
 
 /**

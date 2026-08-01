@@ -42,7 +42,22 @@ const AdminRoutineAssigner: React.FC = () => {
 
   // Estados de Asignación
   const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
+  const [prescriptions, setPrescriptions] = useState<Record<string, { series: number; repeticiones: number; descanso_segundos: number; indicaciones: string }>>({});
   const [assignDate, setAssignDate] = useState(new Date().toISOString().split('T')[0]);
+
+  // Cambios en prescripciones por ejercicio
+  const handlePrescriptionChange = (exId: string, field: string, value: any) => {
+    setPrescriptions((prev) => {
+      const current = prev[exId] || { series: 3, repeticiones: 12, descanso_segundos: 45, indicaciones: '' };
+      return {
+        ...prev,
+        [exId]: {
+          ...current,
+          [field]: value
+        }
+      };
+    });
+  };
 
   const [loading, setLoading] = useState(true);
   const [savingClinic, setSavingClinic] = useState(false);
@@ -219,6 +234,12 @@ const AdminRoutineAssigner: React.FC = () => {
       updated.delete(exId);
     } else {
       updated.add(exId);
+      if (!prescriptions[exId]) {
+        setPrescriptions(prev => ({
+          ...prev,
+          [exId]: { series: 3, repeticiones: 12, descanso_segundos: 45, indicaciones: '' }
+        }));
+      }
     }
     setSelectedExercises(updated);
   };
@@ -239,16 +260,21 @@ const AdminRoutineAssigner: React.FC = () => {
 
       for (const exId of selectedExercises) {
         const exerciseRef = doc(db, 'ejercicios', exId);
+        const p = prescriptions[exId] || { series: 3, repeticiones: 12, descanso_segundos: 45, indicaciones: '' };
         await addDoc(collection(db, 'progreso_pacientes'), {
           usuario_id: patientRef,
           ejercicio_id: exerciseRef,
           fecha: Timestamp.fromDate(targetDate),
           completado: false,
-          observaciones: ''
+          observaciones: '',
+          series: Number(p.series) || 3,
+          repeticiones: Number(p.repeticiones) || 12,
+          descanso_segundos: Number(p.descanso_segundos) || 45,
+          indicaciones: p.indicaciones || ''
         });
       }
 
-      setMsgRutina(`¡${selectedExercises.size} ejercicio(s) asignados correctamente!`);
+      setMsgRutina(`¡${selectedExercises.size} ejercicio(s) prescritos con éxito!`);
       setSelectedExercises(new Set());
       
       // Recargar estadísticas del paciente
@@ -753,6 +779,77 @@ const AdminRoutineAssigner: React.FC = () => {
                   )}
                 </div>
 
+                {/* Panel de Configuración de Prescripción por Ejercicio */}
+                {selectedExercises.size > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 flex items-center gap-1">
+                      📋 Prescripción Clínica ({selectedExercises.size} Seleccionado{selectedExercises.size > 1 ? 's' : ''})
+                    </span>
+
+                    <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                      {Array.from(selectedExercises).map((exId) => {
+                        const exObj = exercises.find((e) => e.id === exId);
+                        if (!exObj) return null;
+                        const p = prescriptions[exId] || { series: 3, repeticiones: 12, descanso_segundos: 45, indicaciones: '' };
+
+                        return (
+                          <div key={exId} className="p-3 bg-blue-50/60 border border-blue-200 rounded-2xl text-left space-y-2">
+                            <p className="text-xs font-extrabold text-blue-900 truncate">{exObj.titulo}</p>
+                            
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                              <div>
+                                <label className="text-[9px] font-bold text-slate-500 block uppercase">Series</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="15"
+                                  value={p.series}
+                                  onChange={(e) => handlePrescriptionChange(exId, 'series', Number(e.target.value))}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[9px] font-bold text-slate-500 block uppercase">Reps</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="100"
+                                  value={p.repeticiones}
+                                  onChange={(e) => handlePrescriptionChange(exId, 'repeticiones', Number(e.target.value))}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[9px] font-bold text-slate-500 block uppercase">Descanso (s)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="300"
+                                  step="5"
+                                  value={p.descanso_segundos}
+                                  onChange={(e) => handlePrescriptionChange(exId, 'descanso_segundos', Number(e.target.value))}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="text-[9px] font-bold text-slate-500 block uppercase mb-0.5">Indicación Clínica / Frecuencia</label>
+                              <input
+                                type="text"
+                                placeholder="Ej: 2 veces al día, sin forzar el dolor"
+                                value={p.indicaciones}
+                                onChange={(e) => handlePrescriptionChange(exId, 'indicaciones', e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-700 placeholder:text-slate-400"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Botón de Enviar */}
                 <button
                   type="submit"
@@ -760,7 +857,7 @@ const AdminRoutineAssigner: React.FC = () => {
                   className="w-full py-3.5 bg-blue-600 text-white font-extrabold tracking-widest text-xs uppercase rounded-xl shadow-md hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none transition-all flex items-center justify-center gap-1.5"
                 >
                   <PlusCircle className="h-4.5 w-4.5" /> 
-                  {assigningRoutine ? 'Asignando...' : 'Asignar Rutina'}
+                  {assigningRoutine ? 'Prescribiendo...' : 'Prescribir Rutina'}
                 </button>
               </form>
             </div>

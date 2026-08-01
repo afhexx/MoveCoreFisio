@@ -59,13 +59,7 @@ const LandingPage: React.FC = () => {
           <div className="absolute inset-0 hero-gradient" />
         </div>
 
-        {/* Anchores de borde arquitectónicos */}
-        <div className="absolute bottom-8 left-6 md:left-12 text-slate-400/60 text-[10px] font-medium tracking-widest uppercase reveal-up delay-700 z-10">
-          © 2025 MoveCoreFisio
-        </div>
-        <div className="absolute bottom-8 right-6 md:right-12 text-slate-400/60 text-[10px] font-medium tracking-widest uppercase reveal-up delay-700 z-10">
-          plataforma de salud digital
-        </div>
+
 
 
 

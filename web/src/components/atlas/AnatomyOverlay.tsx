@@ -25,7 +25,7 @@ import {
   useInteractions,
   FloatingPortal,
 } from '@floating-ui/react';
-import { Info, X, Edit3, Save, Copy, Check, Trash2 } from 'lucide-react';
+import { Info, X, Edit3, Save, Check, Trash2 } from 'lucide-react';
 import type { AnatomyLayer } from './LayerSelector';
 
 /* ─── Tipos ──────────────────────────────────────────────── */

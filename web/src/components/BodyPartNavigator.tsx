@@ -24,7 +24,9 @@ const ZONAS_ANATOMICAS: ZonaAnatomica[] = [
     icono: '👤',
     lesiones: [
       'Cefalea tensional', 'Migraña y Cefaleas', 'Disfunción de la ATM / Mandíbula',
-      'Dolor de cabeza', 'Vértigo y Mareo de origen cervical', 'Neuralgia de Arnold'
+      'Dolor de cabeza', 'Vértigo y Mareo de origen cervical', 'Neuralgia de Arnold',
+      'Parálisis facial de Bell', 'Neuralgia del Trigémino', 'Arteritis de células gigantes / Temporal',
+      'Bruxismo y Trismo mandibular'
     ]
   },
   {

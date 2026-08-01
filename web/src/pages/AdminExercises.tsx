@@ -15,8 +15,23 @@ import {
   ListPlus, 
   Trash,
   CheckCircle,
-  Star
+  Star,
+  Play
 } from 'lucide-react';
+
+const ZONAS_ANATOMICAS_LIST = [
+  { id: 'rodilla', label: 'Rodilla' },
+  { id: 'lumbar', label: 'Lumbar / Espalda baja' },
+  { id: 'cuello', label: 'Cuello / Cervical' },
+  { id: 'hombro', label: 'Hombro' },
+  { id: 'tobillo', label: 'Tobillo y Pie' },
+  { id: 'cabeza', label: 'Cabeza / ATM' },
+  { id: 'codo', label: 'Codo' },
+  { id: 'muneca', label: 'Muñeca y Manos' },
+  { id: 'dorsal', label: 'Espalda / Dorsal' },
+  { id: 'cadera', label: 'Cadera y Pierna' },
+  { id: 'general', label: 'General / Cuerpo completo' },
+];
 
 const AdminExercises: React.FC = () => {
   const [exercises, setExercises] = useState<Ejercicio[]>([]);
@@ -24,6 +39,9 @@ const AdminExercises: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterZone, setFilterZone] = useState('todos');
+
+  // Estado para reproductor de video (Modal de previsualización)
+  const [previewVideo, setPreviewVideo] = useState<{ url: string; title: string } | null>(null);
 
   // Estados del Formulario (Modal)
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -242,12 +260,10 @@ const AdminExercises: React.FC = () => {
             onChange={(e) => setFilterZone(e.target.value)}
             className="w-full pl-11 pr-4 py-3.5 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:outline-none text-sm text-slate-700 font-semibold appearance-none"
           >
-            <option value="todos">Todas las Zonas</option>
-            <option value="rodilla">Rodilla</option>
-            <option value="lumbar">Lumbar</option>
-            <option value="cuello">Cuello</option>
-            <option value="hombro">Hombro</option>
-            <option value="tobillo">Tobillo</option>
+            <option value="todos">Todas las Zonas Anatómicas</option>
+            {ZONAS_ANATOMICAS_LIST.map((z) => (
+              <option key={z.id} value={z.id}>{z.label}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -293,11 +309,16 @@ const AdminExercises: React.FC = () => {
                     <td className="py-4 px-6 text-slate-500">{ex.tipo_lesion}</td>
                     <td className="py-4 px-6">
                       {ex.multimedia_url ? (
-                        <span className="flex items-center gap-1 text-[11px] text-blue-600 font-extrabold">
-                          <Film className="h-3.5 w-3.5" /> Video Listo
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewVideo({ url: ex.multimedia_url, title: ex.titulo })}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 hover:bg-blue-100 hover:scale-105 transition-all text-xs font-extrabold shadow-sm active:scale-95 cursor-pointer"
+                          title="Hacer clic para reproducir el video"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-blue-600" /> Ver Video
+                        </button>
                       ) : (
-                        <span className="text-[11px] text-slate-400">Sin video</span>
+                        <span className="text-[11px] text-slate-400 font-medium italic">Sin video</span>
                       )}
                     </td>
                     <td className="py-4 px-6">
@@ -397,11 +418,9 @@ const AdminExercises: React.FC = () => {
                     onChange={(e) => setZone(e.target.value)}
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-emerald-500 focus:outline-none text-sm text-slate-700 font-semibold"
                   >
-                    <option value="rodilla">Rodilla</option>
-                    <option value="lumbar">Lumbar</option>
-                    <option value="cuello">Cuello</option>
-                    <option value="hombro">Hombro</option>
-                    <option value="tobillo">Tobillo</option>
+                    {ZONAS_ANATOMICAS_LIST.map((z) => (
+                      <option key={z.id} value={z.id}>{z.label}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -423,6 +442,20 @@ const AdminExercises: React.FC = () => {
                       {videoFile ? videoFile.name : editingId ? 'Cambiar Video MP4' : 'Subir Video MP4'}
                     </label>
                   </div>
+
+                  {/* Previsualización del video seleccionado o existente */}
+                  {(videoFile || existingVideoUrl) && (
+                    <div className="mt-2 p-2 rounded-xl border border-slate-200 bg-slate-900 flex flex-col items-center">
+                      <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                        <Film className="h-3 w-3 text-emerald-400" /> Vista previa del video
+                      </p>
+                      <video
+                        src={videoFile ? URL.createObjectURL(videoFile) : existingVideoUrl}
+                        controls
+                        className="w-full max-h-40 rounded-lg object-contain bg-black"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -498,6 +531,35 @@ const AdminExercises: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Reproductor de Video */}
+      {previewVideo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+          <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl relative">
+            <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+              <h3 className="text-white font-extrabold text-sm flex items-center gap-2">
+                <Film className="h-4 w-4 text-emerald-400" />
+                {previewVideo.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewVideo(null)}
+                className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-4 flex items-center justify-center bg-black">
+              <video
+                src={previewVideo.url}
+                controls
+                autoPlay
+                className="w-full max-h-[70vh] rounded-2xl shadow-xl"
+              />
+            </div>
           </div>
         </div>
       )}

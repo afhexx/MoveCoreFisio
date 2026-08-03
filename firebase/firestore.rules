@@ -29,8 +29,12 @@ service cloud.firestore {
         isUserRole('admin')
       );
       
-      // Permitir la creación de la cuenta a cualquier usuario autenticado (se crea su propio documento)
-      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Permitir la creación de la cuenta a cualquier usuario autenticado o administrador
+      allow create: if isAuthenticated() && (
+        request.auth.uid == userId || 
+        isUserRole('fisioterapeuta') || 
+        isUserRole('admin')
+      );
       
       // Solo el usuario dueño de la cuenta o el administrador pueden actualizar los datos del usuario.
       // (Nota: Si es actualización del campo 'rol', se podría restringir solo a admins en producción)

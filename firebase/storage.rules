@@ -45,12 +45,17 @@ service firebase.storage {
       );
     }
     
-    // Carpeta de imágenes/multimedia para los artículos de revista científica
+    // Carpeta de imágenes/multimedia y documentos para los artículos de revista científica
     match /articulos/{allPaths=**} {
-      // Acceso público de lectura para que los artículos puedan verse sin autenticación
       allow read: if true;
-      
-      // Solo fisioterapeutas y administradores pueden subir contenido multimedia a los artículos
+      allow write: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') || 
+        isUserRole('admin')
+      );
+    }
+
+    match /revista_documentos/{allPaths=**} {
+      allow read: if true;
       allow write: if isAuthenticated() && (
         isUserRole('fisioterapeuta') || 
         isUserRole('admin')

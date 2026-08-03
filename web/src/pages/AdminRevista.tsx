@@ -27,8 +27,8 @@ const AdminRevista: React.FC = () => {
       let pdfSize = '';
 
       if (pdfFile) {
-        const fileName = `${Date.now()}_${pdfFile.name}`;
-        const storageRef = ref(storage, `revista_documentos/${fileName}`);
+        const fileName = `${Date.now()}_${pdfFile.name.replace(/[^a-zA-Z0-9_.-]/g, '_')}`;
+        const storageRef = ref(storage, `articulos/${fileName}`);
         const uploadTask = uploadBytesResumable(storageRef, pdfFile, { contentType: 'application/pdf' });
 
         await new Promise<void>((resolve, reject) => {

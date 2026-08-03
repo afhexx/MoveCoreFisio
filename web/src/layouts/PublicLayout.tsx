@@ -95,12 +95,6 @@ const PublicLayout: React.FC = () => {
             ) : (
               <>
                 <Link
-                  to="/login?role=fisioterapeuta"
-                  className="text-sm text-slate-500 hover:text-teal-600 transition-colors"
-                >
-                  para profesionales
-                </Link>
-                <Link
                   to="/login"
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold tracking-wide transition-all shadow-md"
                 >

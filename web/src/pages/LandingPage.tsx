@@ -82,12 +82,12 @@ const LandingPage: React.FC = () => {
             Tu recuperación,{' '}
             <br className="hidden md:block" />
             guiada por{' '}
-            <span className="inline-flex items-center align-middle mx-2 bg-teal-50 border border-teal-200/60 rounded-full px-3 py-1 backdrop-blur-sm shadow-inner">
+            <span className="inline-flex items-center align-middle mx-2 bg-teal-50 border border-teal-200/60 rounded-full px-3 py-1.5 md:py-2 backdrop-blur-sm shadow-inner">
               {/* Eye pill element */}
               <span className="w-5 h-5 md:w-9 md:h-9 rounded-full border-2 border-teal-600 inline-flex items-center justify-center">
                 <span className="w-2 h-2 rounded-full bg-teal-500 inline-block" />
               </span>
-              <span className="text-teal-600 italic font-bold ml-2 text-[0.85em] md:text-[1em]">expertos.</span>
+              <span className="text-teal-600 italic font-bold ml-2 text-[0.85em] md:text-[1em] leading-none transform -translate-y-[2px] md:-translate-y-[3px]">expertos.</span>
             </span>
           </h1>
 

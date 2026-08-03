@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { collection, getDocs, doc, query, where, updateDoc, addDoc, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, doc, query, where, updateDoc, addDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Usuario, Ejercicio, ProgresoPaciente, RegistroDolorDiario } from '../firebase/types';
 import { generatePdfReport } from '../utils/generatePdfReport';
+import { useAuth } from '../context/AuthContext';
+import { generateSmartRoutine, AIRoutineResult } from '../services/aiRoutineService';
 import { 
   Users, 
   UserCheck, 
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 
 const AdminRoutineAssigner: React.FC = () => {
+  const { userProfile } = useAuth();
   const [patients, setPatients] = useState<Usuario[]>([]);
   const [exercises, setExercises] = useState<Ejercicio[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Usuario | null>(null);
@@ -74,6 +77,9 @@ const AdminRoutineAssigner: React.FC = () => {
   // Smart routine
   const [smartLoading, setSmartLoading] = useState(false);
   const [smartMsg, setSmartMsg] = useState('');
+
+  // Resultado de la IA (justificación y resumen)
+  const [aiResult, setAiResult] = useState<AIRoutineResult | null>(null);
 
   // Cargar pacientes y ejercicios
   const loadData = async () => {
@@ -295,58 +301,65 @@ const AdminRoutineAssigner: React.FC = () => {
     }
   };
 
-  // ─── Generador Inteligente de Rutinas ────────────────────────────
-  const handleSmartRoutine = () => {
+  // ─── Generador Inteligente de Rutinas (Gemini AI) ─────────────────
+  const handleSmartRoutine = async () => {
     if (!selectedPatient || exercises.length === 0) return;
     setSmartLoading(true);
-    setSmartMsg('');
+    setSmartMsg('🧠 Analizando perfil clínico con IA...');
+    setAiResult(null);
 
-    // Intentar detectar la zona del diagnóstico
-    const diagLower = (diagnostico || '').toLowerCase();
-    const zonaMap: Record<string, string[]> = {
-      'rodilla': ['rodilla', 'rotulian', 'menisco', 'cruzado', 'condromalacia'],
-      'hombro': ['hombro', 'manguito', 'subacromial', 'glenohumeral'],
-      'lumbar': ['lumbar', 'lumbalgia', 'hernia discal', 'ciática', 'ciatic'],
-      'cuello': ['cuello', 'cervical', 'cervicalgia', 'tortícolis'],
-      'tobillo': ['tobillo', 'esguince', 'aquíle', 'peroné'],
-      'cadera': ['cadera', 'trocanter', 'femoral', 'coxartrosis'],
-      'dorsal': ['dorsal', 'dorsalgia', 'trapecio', 'escapular'],
-      'codo': ['codo', 'epicondilitis', 'epitrocle'],
-      'muneca': ['muñeca', 'túnel carpiano', 'carpio', 'quervain'],
-      'pie': ['pie', 'fascitis', 'plantar', 'metatars', 'espolón'],
-      'cabeza': ['cabeza', 'cefalea', 'migraña', 'atm'],
-    };
+    try {
+      const patientContext = {
+        nombre: selectedPatient.nombre,
+        edad: selectedPatient.edad,
+        peso: selectedPatient.peso,
+        estatura: selectedPatient.estatura,
+        sexo: selectedPatient.sexo,
+        diagnostico,
+        historial_clinico: historialClinico,
+        discapacidad,
+        dolorReciente: dolorHistorial.slice(0, 10).map(d => ({
+          zona: d.zona,
+          nivel: d.nivel,
+          fecha: d.fecha_str,
+        })),
+      };
 
-    let zonaDetectada = '';
-    for (const [zona, keywords] of Object.entries(zonaMap)) {
-      if (keywords.some(kw => diagLower.includes(kw))) {
-        zonaDetectada = zona;
-        break;
+      const exercisesCatalog = exercises.map(ex => ({
+        id: ex.id,
+        titulo: ex.titulo,
+        zona_anatomica: ex.zona_anatomica,
+        tipo_lesion: ex.tipo_lesion,
+        descripcion: ex.descripcion,
+      }));
+
+      const result = await generateSmartRoutine(patientContext, exercisesCatalog);
+      setAiResult(result);
+
+      // Auto-seleccionar y rellenar prescripciones con lo que sugiere la IA
+      const newSet = new Set(result.ejercicios.map(e => e.ejercicio_id));
+      setSelectedExercises(newSet);
+
+      const newPrescriptions: Record<string, { series: number; repeticiones: number; descanso_segundos: number; indicaciones: string }> = {};
+      for (const aiEx of result.ejercicios) {
+        newPrescriptions[aiEx.ejercicio_id] = {
+          series: aiEx.series,
+          repeticiones: aiEx.repeticiones,
+          descanso_segundos: aiEx.descanso_segundos,
+          indicaciones: aiEx.indicaciones,
+        };
       }
+      setPrescriptions(prev => ({ ...prev, ...newPrescriptions }));
+
+      setSmartMsg(`✨ IA sugirió ${result.ejercicios.length} ejercicios personalizados para ${selectedPatient.nombre}.`);
+      setTimeout(() => setSmartMsg(''), 8000);
+    } catch (error: any) {
+      console.error('Error en generación IA:', error);
+      setSmartMsg(`❌ Error: ${error.message || 'No se pudo conectar con la IA. Verifica tu API Key.'}`);
+      setTimeout(() => setSmartMsg(''), 8000);
+    } finally {
+      setSmartLoading(false);
     }
-
-    // Buscar ejercicios que coincidan con la zona detectada
-    let candidatos = zonaDetectada
-      ? exercises.filter(ex => ex.zona_anatomica.toLowerCase() === zonaDetectada)
-      : exercises;
-
-    // Si no hay suficientes en la zona exacta, tomar de cualquier zona
-    if (candidatos.length < 3) {
-      candidatos = exercises;
-    }
-
-    // Seleccionar hasta 4 ejercicios aleatorios
-    const shuffled = [...candidatos].sort(() => Math.random() - 0.5);
-    const selected = shuffled.slice(0, Math.min(4, shuffled.length));
-    const newSet = new Set(selected.map(e => e.id));
-
-    setSelectedExercises(newSet);
-    setSmartMsg(zonaDetectada
-      ? `✨ ${newSet.size} ejercicios sugeridos para zona "${zonaDetectada}" basado en el diagnóstico.`
-      : `✨ ${newSet.size} ejercicios sugeridos del catálogo general.`
-    );
-    setTimeout(() => setSmartMsg(''), 5000);
-    setSmartLoading(false);
   };
 
   // ─── Generar PDF Epicrisis ───────────────────────────────────────
@@ -354,6 +367,50 @@ const AdminRoutineAssigner: React.FC = () => {
     if (!selectedPatient) return;
     setGeneratingPdf(true);
     try {
+      const patientRef = doc(db, 'usuarios', selectedPatient.id);
+      let qProgreso = query(
+        collection(db, 'progreso_pacientes'),
+        where('usuario_id', '==', patientRef)
+      );
+      let snapshot = await getDocs(qProgreso);
+      if (snapshot.empty) {
+        const qStr = query(
+          collection(db, 'progreso_pacientes'),
+          where('usuario_id', '==', selectedPatient.id as any)
+        );
+        snapshot = await getDocs(qStr);
+      }
+
+      const ejercicios: any[] = [];
+      for (const d of snapshot.docs) {
+        const data = d.data() as ProgresoPaciente;
+        let tituloEx = 'Ejercicio de Rehabilitación';
+        let zonaEx = 'General';
+
+        if (data.ejercicio_id) {
+          try {
+            let exRef: any = data.ejercicio_id;
+            if (typeof exRef === 'string') exRef = doc(db, 'ejercicios', exRef);
+            const exDoc = await getDoc(exRef);
+            if (exDoc.exists()) {
+              const exData = exDoc.data() as Ejercicio;
+              tituloEx = exData.titulo || tituloEx;
+              zonaEx = exData.zona_anatomica || zonaEx;
+            }
+          } catch (_) {}
+        }
+
+        ejercicios.push({
+          titulo: tituloEx,
+          zona: zonaEx,
+          series: data.series || 3,
+          repeticiones: data.repeticiones || 12,
+          descanso_segundos: data.descanso_segundos || 45,
+          indicaciones: data.indicaciones || '',
+          completado: !!data.completado,
+        });
+      }
+
       const adherencia = totalAsignados > 0 ? Math.round((totalCompletados / totalAsignados) * 100) : 0;
       await generatePdfReport({
         paciente: {
@@ -373,12 +430,15 @@ const AdminRoutineAssigner: React.FC = () => {
           adherencia,
           rachaActual: selectedPatient.racha_ejercicios || 0,
         },
+        ejerciciosPrescritos: ejercicios,
         dolorHistorial: dolorHistorial.map(d => ({
           fecha: d.fecha_str,
           zona: d.zona,
           nivel: d.nivel,
         })),
-        fisioterapeuta: 'Rumi Fisio Center',
+        fisioterapeuta: userProfile?.nombre || 'Fisioterapeuta Tratante',
+        aiJustificacion: aiResult?.justificacion,
+        aiResumenClinico: aiResult?.resumen_clinico,
       });
     } catch (error) {
       console.error('Error generando PDF:', error);
@@ -717,9 +777,34 @@ const AdminRoutineAssigner: React.FC = () => {
               </button>
 
               {smartMsg && (
-                <div className="p-2.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-[10px] font-bold flex items-center gap-2">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <div className={`p-2.5 rounded-xl border text-[10px] font-bold flex items-center gap-2 ${
+                  smartMsg.startsWith('❌') 
+                    ? 'bg-red-50 border-red-200 text-red-700' 
+                    : 'bg-violet-50 border-violet-200 text-violet-700'
+                }`}>
+                  <Sparkles className="h-3.5 w-3.5 flex-shrink-0" />
                   <span>{smartMsg}</span>
+                </div>
+              )}
+
+              {/* Justificación de la IA */}
+              {aiResult && (
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-50 to-purple-50 border border-violet-200 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-lg bg-violet-600 flex items-center justify-center">
+                      <Sparkles className="h-3.5 w-3.5 text-white" />
+                    </div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">Recomendación de Bobby (IA)</span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-violet-900 leading-relaxed">{aiResult.resumen_clinico}</p>
+                  <details className="group">
+                    <summary className="text-[10px] font-extrabold text-violet-600 cursor-pointer hover:text-violet-800 transition-colors">
+                      Ver justificación clínica completa ▾
+                    </summary>
+                    <p className="mt-2 text-[10px] font-medium text-violet-800 leading-relaxed bg-white/60 p-3 rounded-xl border border-violet-100">
+                      {aiResult.justificacion}
+                    </p>
+                  </details>
                 </div>
               )}
 

@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.20",
+    "@google/generative-ai": "^0.24.1",
     "firebase": "^10.12.2",
-    "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.395.0",
     "react": "^18.3.1",

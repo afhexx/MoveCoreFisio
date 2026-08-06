@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../firebase/config';
 import { Ejercicio } from '../firebase/types';
+import { generateExerciseDetails } from '../services/aiContentService';
+import { getCachedExercises } from '../services/dataCache';
 import { 
   Search, 
   Filter, 
@@ -56,18 +58,21 @@ const AdminExercises: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [progressMsg, setProgressMsg] = useState('');
 
-  const fetchExercises = async () => {
+  // Estados para Generación con IA
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  const [aiPromptText, setAiPromptText] = useState('');
+  const [generatingAI, setGeneratingAI] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const fetchExercises = async (forceRefresh = false) => {
     setLoading(true);
     try {
-      const querySnapshot = await getDocs(collection(db, 'ejercicios'));
-      const list: Ejercicio[] = [];
-      querySnapshot.forEach((doc) => {
-        list.push({ id: doc.id, ...doc.data() } as Ejercicio);
-      });
+      const list = await getCachedExercises(forceRefresh);
       setExercises(list);
       setFilteredExercises(list);
     } catch (err) {
       console.error("Error cargando ejercicios:", err);
+      alert("Error de conexión al cargar el catálogo de ejercicios. Verifica tu internet e intenta de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -175,7 +180,7 @@ const AdminExercises: React.FC = () => {
       }
 
       setIsModalOpen(false);
-      fetchExercises();
+      fetchExercises(true);
     } catch (err) {
       console.error("Error al guardar ejercicio:", err);
       alert("Hubo un error al intentar guardar el ejercicio.");
@@ -194,7 +199,7 @@ const AdminExercises: React.FC = () => {
           ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 días desde ahora
           : null,
       });
-      fetchExercises();
+      fetchExercises(true);
     } catch (err) {
       console.error('Error al cambiar vitrina:', err);
     }
@@ -215,7 +220,7 @@ const AdminExercises: React.FC = () => {
       }
       
       await deleteDoc(doc(db, 'ejercicios', ex.id));
-      fetchExercises();
+      fetchExercises(true);
     } catch (err) {
       console.error("Error al eliminar ejercicio:", err);
       alert("Error al eliminar el ejercicio de Firestore.");
@@ -382,6 +387,95 @@ const AdminExercises: React.FC = () => {
               <div className="mb-6 p-4 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 text-xs font-bold flex items-center gap-3">
                 <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent"></div>
                 <span>{progressMsg}</span>
+              </div>
+            )}
+
+            {/* Botón Generar con IA */}
+            <div className="mb-6">
+              <button
+                type="button"
+                onClick={() => { setAiPromptOpen(true); setAiError(''); }}
+                disabled={generatingAI}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 border border-indigo-200/80 text-indigo-700 text-xs font-bold hover:from-indigo-100 hover:to-violet-100 hover:border-indigo-300 transition-all active:scale-[0.98] disabled:opacity-50"
+              >
+                {generatingAI ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-indigo-500 border-t-transparent" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+                    Generar con IA
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Mini-modal de Prompt para IA */}
+            {aiPromptOpen && (
+              <div className="mb-6 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-extrabold text-indigo-800 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+                    Describe brevemente el ejercicio
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAiPromptOpen(false)}
+                    className="p-1 rounded-lg text-indigo-400 hover:text-indigo-700 hover:bg-indigo-100 transition-all"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <textarea
+                  placeholder="Ej: Ejercicio de sentadilla isometrica para rehabilitación post-operatoria de rodilla con ligamento cruzado anterior..."
+                  value={aiPromptText}
+                  onChange={(e) => setAiPromptText(e.target.value)}
+                  rows={3}
+                  className="w-full px-3 py-2.5 bg-white border border-indigo-200 rounded-xl focus:border-indigo-500 focus:outline-none text-xs text-slate-700 font-medium resize-none"
+                />
+                {aiError && (
+                  <p className="text-[11px] font-bold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200">{aiError}</p>
+                )}
+                <button
+                  type="button"
+                  disabled={!aiPromptText.trim() || generatingAI}
+                  onClick={async () => {
+                    setGeneratingAI(true);
+                    setAiError('');
+                    try {
+                      const result = await generateExerciseDetails(
+                        aiPromptText,
+                        videoFile?.name
+                      );
+                      setTitle(result.titulo);
+                      setInjuryType(result.tipo_lesion);
+                      setZone(result.zona_anatomica);
+                      setDescription(result.descripcion);
+                      setInstructions(result.instrucciones);
+                      setAiPromptOpen(false);
+                      setAiPromptText('');
+                    } catch (err: any) {
+                      setAiError(err.message || 'Error al generar contenido con IA.');
+                    } finally {
+                      setGeneratingAI(false);
+                    }
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-all disabled:opacity-40 active:scale-[0.98]"
+                >
+                  {generatingAI ? (
+                    <>
+                      <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent" />
+                      Analizando y generando...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+                      Generar detalles del ejercicio
+                    </>
+                  )}
+                </button>
               </div>
             )}
 

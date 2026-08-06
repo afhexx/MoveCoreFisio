@@ -2,9 +2,15 @@ import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import DailyTip from '../components/DailyTip';
 import AnatomyAtlas from '../components/atlas/AnatomyAtlas';
+import { useAuth } from '../context/AuthContext';
 
 const LandingPage: React.FC = () => {
+  const { userProfile } = useAuth();
   const heroRef = useRef<HTMLDivElement>(null);
+
+  const dashboardRoute = userProfile 
+    ? (userProfile.rol === 'admin' ? '/fisioterapeuta/dashboard' : '/paciente/dashboard')
+    : '/login';
 
   // ─── Scroll reveal con IntersectionObserver ──────────────────────
   useEffect(() => {
@@ -105,10 +111,10 @@ const LandingPage: React.FC = () => {
           {/* CTA buttons */}
           <div className="reveal-up delay-400 flex flex-col sm:flex-row items-center gap-3 pt-2">
             <Link
-              to="/login"
+              to={dashboardRoute}
               className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold tracking-wide transition-all shadow-lg hover:shadow-slate-900/25 hover:scale-[1.02] active:scale-95"
             >
-              Iniciar mi recuperación
+              {userProfile ? 'Ir a mi Panel' : 'Iniciar mi recuperación'}
               <span
                 className="material-symbols-outlined text-[18px]"
                 style={{ fontVariationSettings: "'wght' 500" }}

@@ -152,7 +152,13 @@ export async function generateSmartRoutine(
   const model = getModel();
   const prompt = buildPrompt(patient, exercises);
 
-  const result = await model.generateContent(prompt);
+  let result;
+  try {
+    result = await model.generateContent(prompt);
+  } catch (apiError) {
+    console.error("Gemini API Error:", apiError);
+    throw new Error('Error al conectar con la IA de Google Gemini. Verifica tu API Key y tu conexión a internet.');
+  }
   const response = result.response;
   let text = response.text();
 

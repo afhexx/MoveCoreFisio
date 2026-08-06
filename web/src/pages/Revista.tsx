@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { ArticuloRevista } from '../firebase/types';
-import { BookOpen, Calendar, User, Clock, ChevronLeft, FileText, Download, ExternalLink } from 'lucide-react';
+import { BookOpen, Calendar, User, Clock, ChevronLeft, FileText, Download, Maximize2, X, Sparkles } from 'lucide-react';
 
 const Revista: React.FC = () => {
   const [articulos, setArticulos] = useState<ArticuloRevista[]>([]);
   const [selectedArticulo, setSelectedArticulo] = useState<ArticuloRevista | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showPdfModal, setShowPdfModal] = useState(false);
 
   useEffect(() => {
     const fetchArticulos = async () => {
@@ -58,9 +59,12 @@ const Revista: React.FC = () => {
   // Vista Expandida de un Artículo / Documento PDF
   if (selectedArticulo) {
     return (
-      <div className="max-w-5xl mx-auto px-6 pt-28 pb-16 min-h-[85vh] bg-[#f4fbf8] text-left">
+      <div className="max-w-5xl mx-auto px-6 pt-28 pb-16 min-h-[85vh] bg-[#f4fbf8] text-left relative">
         <button
-          onClick={() => setSelectedArticulo(null)}
+          onClick={() => {
+            setSelectedArticulo(null);
+            setShowPdfModal(false);
+          }}
           className="flex items-center gap-1.5 text-xs font-semibold tracking-widest text-teal-600 hover:text-teal-700 transition-colors uppercase mb-8"
         >
           <ChevronLeft className="h-4 w-4" /> Volver a la Biblioteca y Revista
@@ -100,47 +104,55 @@ const Revista: React.FC = () => {
           {/* Sección de Documento PDF Adjunto */}
           {selectedArticulo.pdf_url && (
             <div className="mt-8 space-y-4 pt-6 border-t border-slate-200">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
-                    <FileText className="h-5 w-5" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-600/20">
+                    <FileText className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-emerald-950 truncate max-w-md">
+                    <p className="text-sm font-extrabold text-emerald-950 truncate max-w-md">
                       {selectedArticulo.pdf_nombre || 'Documento PDF Adjunto'}
                     </p>
-                    <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-                      Tamaño: {selectedArticulo.pdf_size || 'N/A'} • Almacenado en Firebase Storage
+                    <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center gap-1.5">
+                      <span>Tamaño: {selectedArticulo.pdf_size || 'N/A'}</span>
+                      <span>•</span>
+                      <span className="flex items-center gap-1 text-teal-700 font-extrabold">
+                        <Sparkles className="h-3 w-3" /> Lector MoveCare
+                      </span>
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={selectedArticulo.pdf_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all shadow-sm"
+                  <button
+                    onClick={() => setShowPdfModal(true)}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all shadow-md shadow-emerald-600/20 hover:scale-[1.02] active:scale-95"
                   >
-                    <Download className="h-4 w-4" /> Descargar PDF
-                  </a>
+                    <Maximize2 className="h-4 w-4" /> Abrir Lector a Pantalla Completa
+                  </button>
                   <a
                     href={selectedArticulo.pdf_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    download={selectedArticulo.pdf_nombre || 'Documento.pdf'}
                     className="p-2.5 rounded-xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition-all"
-                    title="Abrir en pestaña nueva"
+                    title="Descargar archivo PDF"
                   >
-                    <ExternalLink className="h-4 w-4" />
+                    <Download className="h-4 w-4" />
                   </a>
                 </div>
               </div>
 
-              {/* Visor PDF Integrado en la Aplicación */}
-              <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-sm bg-slate-900">
+              {/* Visor PDF Integrado en la Página */}
+              <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-md bg-slate-900">
                 <div className="p-3 bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-between">
-                  <span>📄 Visor Integrado de Documento PDF / Libro</span>
-                  <span className="text-[10px] text-slate-400 font-mono">MoveCare Viewer</span>
+                  <span className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-emerald-400" /> Visor Integrado de Libro / Documento PDF
+                  </span>
+                  <button
+                    onClick={() => setShowPdfModal(true)}
+                    className="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1 bg-slate-700/80 px-2.5 py-1 rounded-lg transition-colors"
+                  >
+                    <Maximize2 className="h-3 w-3" /> Pantalla Completa
+                  </button>
                 </div>
                 <iframe
                   src={selectedArticulo.pdf_url}
@@ -151,6 +163,56 @@ const Revista: React.FC = () => {
             </div>
           )}
         </article>
+
+        {/* ─── MODAL VISOR PDF A PANTALLA COMPLETA ─── */}
+        {showPdfModal && selectedArticulo.pdf_url && (
+          <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col animate-fade-in text-left">
+            {/* Header del Lector */}
+            <div className="px-6 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0 shadow-lg">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-600/30 shrink-0">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-white truncate">
+                    {selectedArticulo.pdf_nombre || selectedArticulo.titulo}
+                  </h3>
+                  <p className="text-[10px] text-slate-400 font-semibold flex items-center gap-1.5">
+                    <span className="text-emerald-400 font-extrabold uppercase tracking-wider">Lector MoveCareFisio</span>
+                    <span>•</span>
+                    <span>Lectura directa en aplicación</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0">
+                <a
+                  href={selectedArticulo.pdf_url}
+                  download={selectedArticulo.pdf_nombre || 'Documento.pdf'}
+                  className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition-all"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-400" /> Descargar PDF
+                </a>
+                <button
+                  onClick={() => setShowPdfModal(false)}
+                  className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 transition-all active:scale-95"
+                  title="Cerrar Lector"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Contenido iframe a pantalla completa */}
+            <div className="flex-1 w-full bg-slate-900 relative">
+              <iframe
+                src={selectedArticulo.pdf_url}
+                className="w-full h-full border-none bg-white"
+                title={selectedArticulo.titulo}
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

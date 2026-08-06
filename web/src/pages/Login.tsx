@@ -10,6 +10,7 @@ import { auth, db } from '../firebase/config';
 import { UserRole } from '../firebase/types';
 import { Activity, Mail, Lock, User, UserPlus, LogIn, Phone, Calendar } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
+import { useAuth } from '../context/AuthContext';
 
 const Login: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -28,6 +29,17 @@ const Login: React.FC = () => {
   const [sex, setSex] = useState<'masculino' | 'femenino' | 'otro'>('masculino');
 
   const navigate = useNavigate();
+  const { userProfile, loading: authLoading } = useAuth();
+
+  React.useEffect(() => {
+    if (!authLoading && userProfile) {
+      if (userProfile.rol === 'paciente') {
+        navigate('/paciente/dashboard', { replace: true });
+      } else {
+        navigate('/fisioterapeuta/dashboard', { replace: true });
+      }
+    }
+  }, [userProfile, authLoading, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

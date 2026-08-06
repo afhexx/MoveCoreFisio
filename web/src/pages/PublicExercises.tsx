@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../firebase/config';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Ejercicio } from '../firebase/types';
+import { getCachedExercises } from '../services/dataCache';
 import { Activity, Play, Lock, ChevronRight, Dumbbell, Zap, Shield, Search, RefreshCcw } from 'lucide-react';
 
 const ZONE_ICONS: Record<string, string> = {
@@ -24,35 +23,26 @@ const PublicExercises: React.FC = () => {
       setLoading(true);
       try {
         const now = new Date();
-        let q;
-        
-        if (userProfile) {
-          // Usuario logueado: ve TODO el catálogo
-          q = query(collection(db, 'ejercicios'));
-        } else {
-          // Visitante público: solo ve los ejercicios en vitrina
-          q = query(collection(db, 'ejercicios'), where('esFeatured', '==', true));
-        }
-
-        const snapshot = await getDocs(q);
+        const allExercises = await getCachedExercises();
         const list: Ejercicio[] = [];
-        snapshot.forEach(d => {
-          const data = { id: d.id, ...d.data() } as Ejercicio;
-          
+        
+        allExercises.forEach(data => {
           if (!userProfile) {
-            // Filter out expired featured exercises client-side para visitantes
-            const hasta = (data as any).featuredHasta;
-            if (!hasta || hasta.toDate() >= now) {
-              list.push(data);
+            if (data.esFeatured) {
+              const hasta = (data as any).featuredHasta;
+              const expDate = hasta?.toDate ? hasta.toDate() : (hasta?.seconds ? new Date(hasta.seconds * 1000) : null);
+              if (!expDate || expDate >= now) {
+                list.push(data);
+              }
             }
           } else {
-            // Usuario logueado recibe todos
             list.push(data);
           }
         });
         setExercises(list);
       } catch (e) {
         console.error('Error cargando ejercicios:', e);
+        alert('Error de conexión al cargar los ejercicios. Por favor, intenta de nuevo más tarde.');
       } finally {
         setLoading(false);
       }
@@ -199,6 +189,23 @@ const PublicExercises: React.FC = () => {
   );
 };
 
+// Helper para YouTube (para ejercicios que usan enlaces de YT en lugar de MP4)
+const getYouTubeEmbedUrl = (url?: string) => {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
+      const match = url.match(regExp);
+      if (match && match[2].length === 11) {
+        return `https://www.youtube.com/embed/${match[2]}`;
+      }
+    }
+  } catch (e) {
+    console.error("Error al procesar URL de video:", e);
+  }
+  return null;
+};
+
 // ─── Tarjeta de ejercicio ─────────────────────────────────────────────────────
 const ExerciseCard: React.FC<{ exercise: Ejercicio }> = ({ exercise: ex }) => {
   const [expanded, setExpanded] = useState(false);
@@ -208,12 +215,22 @@ const ExerciseCard: React.FC<{ exercise: Ejercicio }> = ({ exercise: ex }) => {
       {/* Video / Thumbnail */}
       <div className="relative bg-gradient-to-br from-slate-800 to-slate-900 aspect-video flex items-center justify-center overflow-hidden">
         {ex.multimedia_url ? (
-          <video
-            src={ex.multimedia_url}
-            className="w-full h-full object-cover"
-            controls
-            preload="metadata"
-          />
+          getYouTubeEmbedUrl(ex.multimedia_url) ? (
+            <iframe
+              src={getYouTubeEmbedUrl(ex.multimedia_url)!}
+              title={ex.titulo}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <video
+              src={ex.multimedia_url}
+              className="w-full h-full object-cover"
+              controls
+              preload="metadata"
+            />
+          )
         ) : (
           <div className="flex flex-col items-center gap-2 text-slate-500">
             <Play className="w-10 h-10" />

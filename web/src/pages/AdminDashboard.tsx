@@ -5,29 +5,30 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { generatePdfReport } from '../utils/generatePdfReport';
 
-interface Preconsulta {
+interface RegistroDolorDiario {
   id: string;
-  paciente_id?: any;
-  paciente_nombre: string;
-  zona_dolor_nombre: string;
-  descripcion_sintomas: string;
-  nivel_dolor: number;
-  estado: 'pendiente' | 'revisada' | 'cerrada';
-  fecha_creacion: any;
+  usuario_id: string;
+  paciente_nombre?: string;
+  zona: string;
+  nivel: number;
+  revisado?: boolean;
+  fecha: any;
+  fecha_str: string;
 }
 
 const AdminDashboard: React.FC = () => {
   const { userProfile } = useAuth();
   const navigate = useNavigate();
 
-  const [allPreconsultas, setAllPreconsultas] = useState<Preconsulta[]>([]);
-  const [loadingPreconsultas, setLoadingPreconsultas] = useState(true);
+  const [allRegistros, setAllRegistros] = useState<RegistroDolorDiario[]>([]);
+  const [loadingRegistros, setLoadingRegistros] = useState(true);
+  const [errorRegistros, setErrorRegistros] = useState<string | null>(null);
   const [pacientesCount, setPacientesCount] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<'pendientes' | 'revisadas'>('pendientes');
 
   // Estado para Calculadora Rápida de IMC
-  const [pesoKg, setPesoKg] = useState<string>('70');
-  const [tallaCm, setTallaCm] = useState<string>('170');
+  const [pesoKg, setPesoKg] = useState<string>('');
+  const [tallaCm, setTallaCm] = useState<string>('');
   
   // Estado para Generador de PDF
   const [generandoPdf, setGenerandoPdf] = useState(false);
@@ -54,83 +55,85 @@ const AdminDashboard: React.FC = () => {
     return () => unsubPacientes();
   }, []);
 
-  // Suscripción en tiempo real a las pre-consultas del fisioterapeuta/admin
+  // Suscripción en tiempo real a los registros de dolor diario
   useEffect(() => {
     if (!userProfile?.id || !userProfile?.rol) return;
     
-    let qAll;
-    if (userProfile.rol === 'admin') {
-      qAll = query(collection(db, 'preconsultas'));
-    } else {
-      qAll = query(
-        collection(db, 'preconsultas'),
-        where('fisioterapeuta_id', '==', userProfile.id)
-      );
-    }
+    const qAll = query(collection(db, 'registros_dolor_diario'));
 
-    const unsubPreconsultas = onSnapshot(qAll, snapshot => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Preconsulta));
-      setAllPreconsultas(data);
-      setLoadingPreconsultas(false);
+    const unsubRegistros = onSnapshot(qAll, snapshot => {
+      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as RegistroDolorDiario));
+      // Ordenar por fecha descendente
+      data.sort((a, b) => {
+        const timeA = a.fecha?.seconds || 0;
+        const timeB = b.fecha?.seconds || 0;
+        return timeB - timeA;
+      });
+      setAllRegistros(data);
+      setLoadingRegistros(false);
+      setErrorRegistros(null);
     }, err => {
-      console.error('Error cargando preconsultas:', err);
-      setLoadingPreconsultas(false);
+      console.error('Error cargando registros de dolor:', err);
+      setErrorRegistros(err.message);
+      setLoadingRegistros(false);
     });
 
-    return () => unsubPreconsultas();
+    return () => unsubRegistros();
   }, [userProfile]);
 
-  // Pre-consultas filtradas por pestaña
-  const preconsultasFiltradas = useMemo(() => {
-    return allPreconsultas.filter(pc => {
-      if (activeTab === 'pendientes') return pc.estado === 'pendiente';
-      return pc.estado === 'revisada' || pc.estado === 'cerrada';
+  // Combinar nombres de pacientes
+  const registrosConNombres = useMemo(() => {
+    return allRegistros.map(reg => {
+      const paciente = pacientesList.find(p => p.id === reg.usuario_id);
+      return {
+        ...reg,
+        paciente_nombre: paciente?.nombre || 'Paciente'
+      };
     });
-  }, [allPreconsultas, activeTab]);
+  }, [allRegistros, pacientesList]);
+
+  // Registros filtrados por pestaña
+  const registrosFiltrados = useMemo(() => {
+    return registrosConNombres.filter(reg => {
+      if (activeTab === 'pendientes') return !reg.revisado;
+      return reg.revisado;
+    });
+  }, [registrosConNombres, activeTab]);
 
   // Alertas de dolor agudo (EVA >= 7 pendientes)
   const alertasDolorCount = useMemo(() => {
-    return allPreconsultas.filter(pc => pc.nivel_dolor >= 7 && pc.estado === 'pendiente').length;
-  }, [allPreconsultas]);
+    return registrosConNombres.filter(reg => reg.nivel >= 7 && !reg.revisado).length;
+  }, [registrosConNombres]);
 
-  // Consultas recibidas hoy
-  const sesionesHoyCount = useMemo(() => {
-    const inicioHoy = new Date();
-    inicioHoy.setHours(0, 0, 0, 0);
-    return allPreconsultas.filter(pc => {
-      if (!pc.fecha_creacion) return false;
-      const fecha = pc.fecha_creacion.toDate ? pc.fecha_creacion.toDate() : new Date(pc.fecha_creacion);
-      return fecha >= inicioHoy;
-    }).length;
-  }, [allPreconsultas]);
+  // Reportes recibidos hoy
+  const reportesHoyCount = useMemo(() => {
+    const hoyStr = new Date().toISOString().split('T')[0];
+    return registrosConNombres.filter(reg => reg.fecha_str === hoyStr).length;
+  }, [registrosConNombres]);
 
-  // Tasa de resolución de preconsultas (%)
+  // Tasa de resolución (%)
   const tasaAtencion = useMemo(() => {
-    if (allPreconsultas.length === 0) return '100%';
-    const revisadas = allPreconsultas.filter(pc => pc.estado === 'revisada' || pc.estado === 'cerrada').length;
-    const pct = Math.round((revisadas / allPreconsultas.length) * 100);
+    if (registrosConNombres.length === 0) return '100%';
+    const revisados = registrosConNombres.filter(reg => reg.revisado).length;
+    const pct = Math.round((revisados / registrosConNombres.length) * 100);
     return `${pct}%`;
-  }, [allPreconsultas]);
+  }, [registrosConNombres]);
 
   // Análisis de Prevalencia Lesional (Distribución por Zona de Dolor)
   const distribucionZonas = useMemo(() => {
-    if (allPreconsultas.length === 0) {
+    if (registrosConNombres.length === 0) {
       return [
-        { zona: 'Lumbar / Espalda Baja', porcentaje: 35, casos: 0, color: 'bg-amber-500' },
-        { zona: 'Rodilla', porcentaje: 25, casos: 0, color: 'bg-teal-500' },
-        { zona: 'Hombro', porcentaje: 20, casos: 0, color: 'bg-sky-500' },
-        { zona: 'Cuello / Cervical', porcentaje: 15, casos: 0, color: 'bg-indigo-500' },
-        { zona: 'Otras Zonas', porcentaje: 5, casos: 0, color: 'bg-slate-400' },
+        { zona: 'Sin datos', porcentaje: 0, casos: 0, color: 'bg-slate-300' },
       ];
     }
 
     const conteos: Record<string, number> = {};
-    allPreconsultas.forEach(pc => {
-      const nombre = pc.zona_dolor_nombre || 'General';
+    registrosConNombres.forEach(reg => {
+      const nombre = reg.zona || 'General';
       conteos[nombre] = (conteos[nombre] || 0) + 1;
     });
 
-    const total = allPreconsultas.length;
+    const total = registrosConNombres.length;
     const colores = ['bg-teal-500', 'bg-sky-500', 'bg-amber-500', 'bg-rose-500', 'bg-indigo-500', 'bg-purple-500'];
 
     return Object.entries(conteos)
@@ -141,7 +144,7 @@ const AdminDashboard: React.FC = () => {
         color: colores[idx % colores.length],
       }))
       .sort((a, b) => b.casos - a.casos);
-  }, [allPreconsultas]);
+  }, [registrosConNombres]);
 
   // Cálculo de IMC
   const imcResultado = useMemo(() => {
@@ -166,121 +169,11 @@ const AdminDashboard: React.FC = () => {
     return { valor: imc.toFixed(1), clasificacion, colorClass };
   }, [pesoKg, tallaCm]);
 
-  const marcarEstado = async (id: string, nuevoEstado: 'pendiente' | 'revisada') => {
+  const marcarEstado = async (id: string, nuevoEstado: boolean) => {
     try {
-      await updateDoc(doc(db, 'preconsultas', id), { estado: nuevoEstado });
+      await updateDoc(doc(db, 'registros_dolor_diario', id), { revisado: nuevoEstado });
     } catch (e) {
       console.error('Error actualizando estado:', e);
-    }
-  };
-
-  const handleDescargarReportePdf = async (pcInput?: Preconsulta) => {
-    setGenerandoPdf(true);
-    try {
-      const pc = pcInput || (allPreconsultas.length > 0 ? allPreconsultas[0] : undefined);
-
-      let totalAsignados = 0;
-      let totalCompletados = 0;
-      let racha = 0;
-      let ejercicios: any[] = [];
-      let pacienteInfo: any = {
-        nombre: pc ? pc.paciente_nombre : 'Paciente MoveCore',
-        diagnostico: pc ? `Evaluación clínica de ${pc.zona_dolor_nombre}` : 'Evaluación kinesiomédica general',
-        historial_clinico: pc ? pc.descripcion_sintomas : 'Paciente activo en programa de rehabilitación física.',
-      };
-
-      if (pc && pc.paciente_id) {
-        try {
-          let patRef: any = pc.paciente_id;
-          if (typeof patRef === 'string') {
-            patRef = doc(db, 'usuarios', patRef);
-          }
-          const userSnap = await getDoc(patRef);
-          if (userSnap.exists()) {
-            const uData = userSnap.data() as any;
-            pacienteInfo = {
-              nombre: uData.nombre || pc.paciente_nombre,
-              cedula: uData.cedula,
-              edad: uData.edad,
-              sexo: uData.sexo,
-              peso: uData.peso,
-              estatura: uData.estatura,
-              diagnostico: uData.diagnostico || `Evaluación clínica de ${pc.zona_dolor_nombre}`,
-              historial_clinico: uData.historial_clinico || pc.descripcion_sintomas,
-              discapacidad: uData.discapacidad,
-            };
-            racha = uData.racha_ejercicios || 0;
-          }
-
-          let qProg = query(
-            collection(db, 'progreso_pacientes'),
-            where('usuario_id', '==', patRef)
-          );
-          let progSnap = await getDocs(qProg);
-          if (progSnap.empty && typeof pc.paciente_id === 'string') {
-            const qStr = query(
-              collection(db, 'progreso_pacientes'),
-              where('usuario_id', '==', pc.paciente_id as any)
-            );
-            progSnap = await getDocs(qStr);
-          }
-
-          totalAsignados = progSnap.size;
-          for (const d of progSnap.docs) {
-            const data = d.data();
-            if (data.completado) totalCompletados++;
-
-            let tituloEx = 'Ejercicio de Rehabilitación';
-            let zonaEx = pc.zona_dolor_nombre || 'General';
-
-            if (data.ejercicio_id) {
-              try {
-                let exRef: any = data.ejercicio_id;
-                if (typeof exRef === 'string') exRef = doc(db, 'ejercicios', exRef);
-                const exDoc = await getDoc(exRef);
-                if (exDoc.exists()) {
-                  const exData = exDoc.data() as any;
-                  tituloEx = exData.titulo || tituloEx;
-                  zonaEx = exData.zona_anatomica || zonaEx;
-                }
-              } catch (_) {}
-            }
-
-            ejercicios.push({
-              titulo: tituloEx,
-              zona: zonaEx,
-              series: data.series || 3,
-              repeticiones: data.repeticiones || 12,
-              descanso_segundos: data.descanso_segundos || 45,
-              indicaciones: data.indicaciones || '',
-              completado: !!data.completado,
-            });
-          }
-        } catch (err) {
-          console.error("Error consultando datos reales para PDF:", err);
-        }
-      }
-
-      const adherencia = totalAsignados > 0 ? Math.round((totalCompletados / totalAsignados) * 100) : 0;
-
-      await generatePdfReport({
-        paciente: pacienteInfo,
-        estadisticas: {
-          totalAsignados,
-          totalCompletados,
-          adherencia,
-          rachaActual: racha,
-        },
-        ejerciciosPrescritos: ejercicios,
-        dolorHistorial: pc ? [
-          { fecha: new Date().toLocaleDateString('es-EC'), zona: pc.zona_dolor_nombre, nivel: pc.nivel_dolor }
-        ] : [],
-        fisioterapeuta: userProfile?.nombre || 'Lcdo. Fisioterapeuta',
-      });
-    } catch (e) {
-      console.error('Error generando PDF:', e);
-    } finally {
-      setGenerandoPdf(false);
     }
   };
 
@@ -290,7 +183,10 @@ const AdminDashboard: React.FC = () => {
     try {
       let patRef = doc(db, 'usuarios', targetId);
       const userSnap = await getDoc(patRef);
-      if (!userSnap.exists()) return;
+      if (!userSnap.exists()) {
+        setGenerandoPdf(false);
+        return;
+      }
       const uData = userSnap.data() as any;
 
       const pacienteInfo = {
@@ -339,7 +235,9 @@ const AdminDashboard: React.FC = () => {
               tituloEx = exData.titulo || tituloEx;
               zonaEx = exData.zona_anatomica || zonaEx;
             }
-          } catch (_) {}
+          } catch (error) {
+            console.warn('Error fetching exercise for PDF', error);
+          }
         }
 
         ejercicios.push({
@@ -368,7 +266,9 @@ const AdminDashboard: React.FC = () => {
             nivel: dd.nivel || 0
           });
         });
-      } catch (_) {}
+      } catch (error) {
+        console.warn('Error fetching pain history for PDF', error);
+      }
 
       const adherencia = totalAsignados > 0 ? Math.round((totalCompletados / totalAsignados) * 100) : 0;
 
@@ -400,8 +300,8 @@ const AdminDashboard: React.FC = () => {
   const stats = [
     { name: 'Pacientes Activos', value: pacientesCount.toString(), icon: 'group', color: 'text-teal-600', bg: 'bg-teal-50 border border-teal-100' },
     { name: 'Alertas de Dolor', value: alertasDolorCount.toString(), icon: 'warning', color: 'text-rose-600', bg: 'bg-rose-50 border border-rose-100' },
-    { name: 'Sesiones de Hoy', value: sesionesHoyCount.toString(), icon: 'ecg_heart', color: 'text-sky-600', bg: 'bg-sky-50 border border-sky-100' },
-    { name: 'Tasa de Atención', value: tasaAtencion, valueSub: 'Pre-consultas revisadas', icon: 'fact_check', color: 'text-teal-700', bg: 'bg-emerald-50 border border-emerald-100' },
+    { name: 'Reportes Hoy', value: reportesHoyCount.toString(), icon: 'ecg_heart', color: 'text-sky-600', bg: 'bg-sky-50 border border-sky-100' },
+    { name: 'Tasa de Revisión', value: tasaAtencion, valueSub: 'Reportes revisados', icon: 'fact_check', color: 'text-teal-700', bg: 'bg-emerald-50 border border-emerald-100' },
   ];
 
   return (
@@ -417,7 +317,7 @@ const AdminDashboard: React.FC = () => {
             Resumen General de Pacientes
           </h1>
           <p className="text-slate-500 text-xs md:text-sm mt-0.5">
-            Monitorea el estado físico de tus pacientes, analiza síntomas y gestiona pre-consultas en tiempo real.
+            Monitorea el estado físico de tus pacientes, analiza síntomas y gestiona reportes en tiempo real.
           </p>
         </div>
       </div>
@@ -440,16 +340,16 @@ const AdminDashboard: React.FC = () => {
         ))}
       </div>
 
-      {/* ─── BANDEJA DE PRE-CONSULTAS CON PESTAÑAS ─── */}
+      {/* ─── BANDEJA DE REPORTES DIARIOS DE DOLOR ─── */}
       <div className="glass-card rounded-3xl border border-slate-200/80 bg-white/90 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600 shadow-sm">
-              <span className="material-symbols-outlined text-[22px]">inbox</span>
+              <span className="material-symbols-outlined text-[22px]">vital_signs</span>
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-800">Pre-consultas de Pacientes</h3>
-              <p className="text-[11px] text-slate-400 font-medium">Solicitudes clínicas enviadas desde la web interactiva</p>
+              <h3 className="text-base font-extrabold text-slate-800">Reportes de Dolor Diario</h3>
+              <p className="text-[11px] text-slate-400 font-medium">Actualizaciones clínicas enviadas por pacientes</p>
             </div>
           </div>
 
@@ -464,9 +364,9 @@ const AdminDashboard: React.FC = () => {
               }`}
             >
               <span>Pendientes</span>
-              {allPreconsultas.filter(p => p.estado === 'pendiente').length > 0 && (
+              {registrosConNombres.filter(p => !p.revisado).length > 0 && (
                 <span className="px-1.5 py-0.2 bg-amber-500 text-white rounded-full text-[10px] font-black">
-                  {allPreconsultas.filter(p => p.estado === 'pendiente').length}
+                  {registrosConNombres.filter(p => !p.revisado).length}
                 </span>
               )}
             </button>
@@ -478,78 +378,79 @@ const AdminDashboard: React.FC = () => {
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <span>Atendidas</span>
+              <span>Revisados</span>
               <span className="text-[10px] text-slate-400 font-semibold">
-                ({allPreconsultas.filter(p => p.estado !== 'pendiente').length})
+                ({registrosConNombres.filter(p => p.revisado).length})
               </span>
             </button>
           </div>
         </div>
 
         <div className="p-6">
-          {loadingPreconsultas ? (
+          {errorRegistros && (
+            <div className="p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50">
+              Error cargando registros: {errorRegistros}
+            </div>
+          )}
+          {loadingRegistros ? (
             <div className="flex justify-center py-10">
               <div className="w-8 h-8 border-2 border-amber-300 border-t-amber-500 rounded-full animate-spin" />
             </div>
-          ) : preconsultasFiltradas.length === 0 ? (
+          ) : registrosFiltrados.length === 0 ? (
             <div className="text-center py-10 text-slate-400">
               <span className="material-symbols-outlined text-[48px] text-slate-300 mb-2">
                 {activeTab === 'pendientes' ? 'check_circle' : 'assignment'}
               </span>
               <p className="font-bold text-sm text-slate-600">
-                {activeTab === 'pendientes' ? 'Sin pre-consultas pendientes' : 'No hay pre-consultas atendidas en el historial'}
+                {activeTab === 'pendientes' ? 'Sin reportes de dolor pendientes' : 'No hay reportes revisados en el historial'}
               </p>
               <p className="text-xs mt-1 text-slate-400">
                 {activeTab === 'pendientes'
-                  ? 'Cuando un paciente solicite evaluación desde el Atlas 3D, aparecerá aquí automáticamente.'
-                  : 'Las consultas que marques como revisadas se conservarán en esta pestaña.'}
+                  ? 'Cuando un paciente registre su dolor diario en el dashboard, aparecerá aquí.'
+                  : 'Los reportes diarios que marques como revisados se conservarán aquí.'}
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {preconsultasFiltradas.map(pc => {
-                const dolor = getDolorColor(pc.nivel_dolor);
+              {registrosFiltrados.map(reg => {
+                const dolor = getDolorColor(reg.nivel);
                 return (
-                  <div key={pc.id} className="p-4.5 rounded-2xl border border-slate-200/70 bg-slate-50/60 hover:bg-white hover:border-amber-300/80 transition-all hover:shadow-sm">
+                  <div key={reg.id} className="p-4.5 rounded-2xl border border-slate-200/70 bg-slate-50/60 hover:bg-white hover:border-amber-300/80 transition-all hover:shadow-sm">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-3 mb-2">
                           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">
-                            {pc.paciente_nombre ? pc.paciente_nombre.charAt(0).toUpperCase() : 'P'}
+                            {reg.paciente_nombre ? reg.paciente_nombre.charAt(0).toUpperCase() : 'P'}
                           </div>
                           <div>
-                            <p className="font-extrabold text-slate-800 text-sm">{pc.paciente_nombre || 'Paciente'}</p>
+                            <p className="font-extrabold text-slate-800 text-sm">{reg.paciente_nombre || 'Paciente'}</p>
                             <div className="flex items-center gap-1 text-[11px] text-slate-500">
                               <span className="material-symbols-outlined text-[14px] text-teal-600">location_on</span>
-                              <span className="font-semibold text-slate-600">{pc.zona_dolor_nombre}</span>
+                              <span className="font-semibold text-slate-600">{reg.zona}</span>
                             </div>
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 mb-3 bg-white/80 p-2.5 rounded-xl border border-slate-100">
-                          "{pc.descripcion_sintomas}"
-                        </p>
-
                         <div className="flex flex-wrap items-center gap-3">
                           <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-md border ${dolor.badge}`}>
-                            EVA {pc.nivel_dolor}/10
+                            EVA {reg.nivel}/10
                           </span>
                           <div className="flex items-center gap-1 flex-1 max-w-[120px]">
                             <div className="flex-1 h-2 bg-slate-200/80 rounded-full overflow-hidden">
-                              <div className={`h-full rounded-full ${dolor.bar}`} style={{ width: `${pc.nivel_dolor * 10}%` }} />
+                              <div className={`h-full rounded-full ${dolor.bar}`} style={{ width: `${reg.nivel * 10}%` }} />
                             </div>
                           </div>
                           <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium ml-auto">
                             <span className="material-symbols-outlined text-[13px]">schedule</span>
-                            {pc.fecha_creacion?.toDate ? new Date(pc.fecha_creacion.toDate()).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Reciente'}
+                            {reg.fecha?.toDate ? new Date(reg.fecha.toDate()).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Reciente'}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        {pc.estado === 'pendiente' ? (
+                        {!reg.revisado ? (
                           <button
-                            onClick={() => marcarEstado(pc.id, 'revisada')}
+                            onClick={() => marcarEstado(reg.id, true)}
                             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold hover:bg-teal-500 hover:text-white hover:border-teal-500 transition-all shadow-sm active:scale-95"
                           >
                             <span className="material-symbols-outlined text-[16px]">check_circle</span>
@@ -557,7 +458,7 @@ const AdminDashboard: React.FC = () => {
                           </button>
                         ) : (
                           <button
-                            onClick={() => marcarEstado(pc.id, 'pendiente')}
+                            onClick={() => marcarEstado(reg.id, false)}
                             className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition-all"
                           >
                             <span className="material-symbols-outlined text-[15px]">undo</span>
@@ -565,7 +466,7 @@ const AdminDashboard: React.FC = () => {
                           </button>
                         )}
                         <button
-                          onClick={() => handleDescargarReportePdf(pc)}
+                          onClick={() => handleDescargarReportePdfPorPacienteId(reg.usuario_id)}
                           title="Descargar Reporte Clínico PDF"
                           className="p-2 rounded-xl bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 border border-slate-200/80 transition-all"
                         >
@@ -599,7 +500,7 @@ const AdminDashboard: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 mb-5">
-              Distribución porcentual de las consultas recibidas según el área anatómica reportada por los pacientes.
+              Distribución porcentual de los reportes diarios recibidos según el área anatómica reportada por los pacientes.
             </p>
 
             <div className="space-y-4">
@@ -625,7 +526,7 @@ const AdminDashboard: React.FC = () => {
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1">
               <span className="material-symbols-outlined text-[15px] text-teal-600">info</span>
-              Basado en {allPreconsultas.length} registro{allPreconsultas.length !== 1 ? 's' : ''} clínicos
+              Basado en {allRegistros.length} registro{allRegistros.length !== 1 ? 's' : ''} diarios
             </span>
             <button 
               onClick={() => navigate('/fisioterapeuta/rutinas')}

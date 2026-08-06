@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { collection, getDocs, doc, query, where, updateDoc, addDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Usuario, Ejercicio, ProgresoPaciente, RegistroDolorDiario } from '../firebase/types';
 import { generatePdfReport } from '../utils/generatePdfReport';
+import { getCachedPatients, getCachedExercises, clearCache } from '../services/dataCache';
 import { useAuth } from '../context/AuthContext';
 import { generateSmartRoutine, AIRoutineResult } from '../services/aiRoutineService';
 import { 
@@ -19,7 +20,8 @@ import {
   Sparkles,
   HeartPulse,
   Download,
-  Wand2
+  Wand2,
+  Upload
 } from 'lucide-react';
 
 const AdminRoutineAssigner: React.FC = () => {
@@ -27,6 +29,7 @@ const AdminRoutineAssigner: React.FC = () => {
   const [patients, setPatients] = useState<Usuario[]>([]);
   const [exercises, setExercises] = useState<Ejercicio[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Usuario | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   
   // Estados de Ficha Clínica
   const [cedula, setCedula] = useState('');
@@ -46,7 +49,10 @@ const AdminRoutineAssigner: React.FC = () => {
   // Estados de Asignación
   const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
   const [prescriptions, setPrescriptions] = useState<Record<string, { series: number; repeticiones: number; descanso_segundos: number; indicaciones: string }>>({});
-  const [assignDate, setAssignDate] = useState(new Date().toISOString().split('T')[0]);
+  const [assignDate, setAssignDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+  });
 
   // Cambios en prescripciones por ejercicio
   const handlePrescriptionChange = (exId: string, field: string, value: any) => {
@@ -81,29 +87,84 @@ const AdminRoutineAssigner: React.FC = () => {
   // Resultado de la IA (justificación y resumen)
   const [aiResult, setAiResult] = useState<AIRoutineResult | null>(null);
 
+  // CSV Upload State
+  const [uploadingCsv, setUploadingCsv] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingCsv(true);
+    try {
+      const text = await file.text();
+      const rows = text.split('\n');
+      const headers = rows[0].split(',').map(h => h.trim().toLowerCase());
+      
+      let count = 0;
+      for (let i = 1; i < rows.length; i++) {
+        if (!rows[i].trim()) continue;
+        
+        let row: string[] = [];
+        let inQuotes = false;
+        let currentCell = '';
+        for (let char of rows[i]) {
+          if (char === '"') {
+            inQuotes = !inQuotes;
+          } else if (char === ',' && !inQuotes) {
+            row.push(currentCell.trim());
+            currentCell = '';
+          } else {
+            currentCell += char;
+          }
+        }
+        row.push(currentCell.trim());
+
+        const data: any = { rol: 'paciente', fecha_registro: Timestamp.now() };
+        headers.forEach((header, index) => {
+          if (row[index]) {
+            let val = row[index].replace(/^"|"$/g, '');
+            if (header === 'edad' || header === 'peso' || header === 'estatura') {
+              data[header] = Number(val) || 0;
+            } else {
+              data[header] = val;
+            }
+          }
+        });
+
+        if (data.nombre) {
+          await addDoc(collection(db, 'usuarios'), data);
+          count++;
+        }
+      }
+
+      alert('Datos y pacientes agregados correctamente a la base de datos.');
+      clearCache();
+      loadData(true);
+    } catch (err) {
+      console.error('Error importando CSV:', err);
+      alert('Error al importar el archivo CSV.');
+    } finally {
+      setUploadingCsv(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   // Cargar pacientes y ejercicios
-  const loadData = async () => {
+  const loadData = async (forceRefresh = false) => {
     setLoading(true);
     try {
       // 1. Obtener pacientes
-      const qPatients = query(collection(db, 'usuarios'), where('rol', '==', 'paciente'));
-      const snapshotPatients = await getDocs(qPatients);
-      const listPatients: Usuario[] = [];
-      snapshotPatients.forEach((doc) => {
-        listPatients.push({ id: doc.id, ...doc.data() } as Usuario);
-      });
+      const listPatients = await getCachedPatients(forceRefresh);
       setPatients(listPatients);
 
       // 2. Obtener ejercicios
-      const snapshotExercises = await getDocs(collection(db, 'ejercicios'));
-      const listExercises: Ejercicio[] = [];
-      snapshotExercises.forEach((doc) => {
-        listExercises.push({ id: doc.id, ...doc.data() } as Ejercicio);
-      });
+      const listExercises = await getCachedExercises(forceRefresh);
       setExercises(listExercises);
 
     } catch (error) {
       console.error("Error cargando datos del asignador:", error);
+      alert("Error de conexión al cargar datos. Verifica tu internet y recarga la página.");
     } finally {
       setLoading(false);
     }
@@ -397,7 +458,9 @@ const AdminRoutineAssigner: React.FC = () => {
               tituloEx = exData.titulo || tituloEx;
               zonaEx = exData.zona_anatomica || zonaEx;
             }
-          } catch (_) {}
+          } catch (error) {
+            console.warn('Error fetching exercise for PDF', error);
+          }
         }
 
         ejercicios.push({
@@ -484,15 +547,42 @@ const AdminRoutineAssigner: React.FC = () => {
         
         {/* Columna 1: Panel de Pacientes */}
         <div className="lg:col-span-1 glass-panel p-4 rounded-3xl border border-slate-200 bg-white shadow-sm space-y-4">
-          <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-            <Users className="h-4.5 w-4.5 text-emerald-600" /> Pacientes
-          </h3>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <Users className="h-4.5 w-4.5 text-emerald-600" /> Pacientes
+            </h3>
+            <div className="flex gap-2">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingCsv}
+                className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors"
+                title="Sube archivos CSV únicamente"
+              >
+                <Upload className={`h-4 w-4 ${uploadingCsv ? 'animate-bounce' : ''}`} />
+              </button>
+              <input
+                type="file"
+                accept=".csv"
+                ref={fileInputRef}
+                onChange={handleCsvUpload}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          <input
+            type="text"
+            placeholder="Buscar paciente..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all bg-slate-50 hover:bg-white"
+          />
 
           {patients.length === 0 ? (
             <p className="text-slate-400 text-xs font-semibold py-8 text-center">NO HAY PACIENTES REGISTRADOS</p>
           ) : (
             <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1">
-              {patients.map((pat) => (
+              {patients.filter(pat => pat.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || pat.correo.toLowerCase().includes(searchQuery.toLowerCase())).map((pat) => (
                 <button
                   key={pat.id}
                   onClick={() => setSelectedPatient(pat)}

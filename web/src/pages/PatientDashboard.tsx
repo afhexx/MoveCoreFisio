@@ -6,14 +6,13 @@ import {
   collection, 
   query, 
   where, 
-  getDocs, 
+  getDocs,
   doc, 
   updateDoc, 
-  getDoc,
   addDoc,
   Timestamp 
 } from 'firebase/firestore';
-import { ProgresoPaciente, Ejercicio, RegistroDolorDiario } from '../firebase/types';
+import { ProgresoPaciente, RegistroDolorDiario } from '../firebase/types';
 import { 
   Trophy, 
   Clock, 
@@ -31,6 +30,8 @@ import {
 } from 'lucide-react';
 import { ATLAS_REGIONS } from '../data/atlasRegions';
 import InteractiveEduCards from '../components/InteractiveEduCards';
+import { generateBobbyRecommendation } from '../services/aiContentService';
+import { getCachedPatientRoutine } from '../services/dataCache';
 
 // ─── Zonas del maniquí con colores por defecto ─────────────────────
 const BODY_ZONES_MAP = ATLAS_REGIONS.map(r => ({
@@ -69,12 +70,16 @@ const PatientDashboard: React.FC = () => {
   // Racha
   const [rachaActual, setRachaActual] = useState(0);
 
+  // Bobby Recommendation
+  const [bobbyRecommendation, setBobbyRecommendation] = useState<string | null>(null);
+  const [loadingBobby, setLoadingBobby] = useState(true);
+
   // Pestañas activas: 'inicio' | 'rutina' | 'progreso'
   const [activeTab, setActiveTab] = useState<'inicio' | 'rutina' | 'progreso'>('inicio');
   const [rutinaFilter, setRutinaFilter] = useState<'todos' | 'pendientes' | 'completados'>('todos');
 
   // ─── Fetch rutina del paciente ─────────────────────────────────────
-  const fetchPatientRoutine = async () => {
+  const fetchPatientRoutine = async (forceRefresh = false) => {
     if (!userProfile) {
       setLoading(false);
       return;
@@ -82,54 +87,8 @@ const PatientDashboard: React.FC = () => {
     setLoading(true);
 
     try {
-      const patientRef = doc(db, 'usuarios', userProfile.id);
-      let q = query(
-        collection(db, 'progreso_pacientes'),
-        where('usuario_id', '==', patientRef)
-      );
+      const list = await getCachedPatientRoutine(userProfile.id, forceRefresh);
 
-      let snapshot = await getDocs(q);
-
-      if (snapshot.empty) {
-        const qStr = query(
-          collection(db, 'progreso_pacientes'),
-          where('usuario_id', '==', userProfile.id as any)
-        );
-        snapshot = await getDocs(qStr);
-      }
-
-      const list: EjercicioAsignadoLocal[] = [];
-
-      for (const d of snapshot.docs) {
-        const data = d.data() as ProgresoPaciente;
-        
-        let titulo = 'Ejercicio General';
-        let zona = 'General';
-        let desc = '';
-        let url = '';
-        
-        if (data.ejercicio_id) {
-          const exDoc = await getDoc(data.ejercicio_id);
-          if (exDoc.exists()) {
-            const exData = exDoc.data() as Ejercicio;
-            titulo = exData.titulo;
-            zona = exData.zona_anatomica;
-            desc = exData.descripcion;
-            url = exData.multimedia_url;
-          }
-        }
-
-        list.push({
-          ...data,
-          id: d.id,
-          tituloEjercicio: titulo,
-          zonaEjercicio: zona,
-          descripcionEjercicio: desc,
-          multimediaUrl: url
-        });
-      }
-
-      list.sort((a, b) => a.fecha.seconds - b.fecha.seconds);
       setRutina(list);
 
       // Calcular ejercicios de hoy
@@ -147,6 +106,7 @@ const PatientDashboard: React.FC = () => {
 
     } catch (error) {
       console.error("Error cargando rutina del paciente:", error);
+      alert("Error de conexión al cargar tu rutina. Verifica tu internet y vuelve a intentar.");
     } finally {
       setLoading(false);
     }
@@ -156,7 +116,8 @@ const PatientDashboard: React.FC = () => {
   const fetchDolorHoy = async () => {
     if (!userProfile) return;
     try {
-      const hoyStr = new Date().toISOString().split('T')[0];
+      const d = new Date();
+      const hoyStr = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
       const q = query(
         collection(db, 'registros_dolor_diario'),
         where('usuario_id', '==', userProfile.id),
@@ -176,6 +137,35 @@ const PatientDashboard: React.FC = () => {
   useEffect(() => {
     fetchPatientRoutine();
     fetchDolorHoy();
+  }, [userProfile]);
+
+  // Fetch Bobby Recommendation
+  useEffect(() => {
+    const fetchBobby = async () => {
+      if (!userProfile) return;
+      try {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const cacheKey = `bobbyRecommendation_${userProfile.id}_${todayStr}`;
+        const cachedRec = localStorage.getItem(cacheKey);
+
+        if (cachedRec) {
+          setBobbyRecommendation(cachedRec);
+          setLoadingBobby(false);
+          return;
+        }
+
+        const context = `Paciente ${userProfile.nombre}, edad ${userProfile.edad || 'desconocida'}, diagnóstico principal: ${userProfile.diagnostico || 'rehabilitación general'}.`;
+        const newRec = await generateBobbyRecommendation(context);
+        localStorage.setItem(cacheKey, newRec);
+        setBobbyRecommendation(newRec);
+      } catch (error) {
+        console.error("Error fetching Bobby recommendation:", error);
+        setBobbyRecommendation("Recuerda que la constancia es tu mejor aliada en la rehabilitación. ¡Sigue adelante!");
+      } finally {
+        setLoadingBobby(false);
+      }
+    };
+    fetchBobby();
   }, [userProfile]);
 
   // ─── Completar Ejercicio ───────────────────────────────────────────
@@ -217,7 +207,7 @@ const PatientDashboard: React.FC = () => {
         setRachaActual(nuevaRacha);
       }
 
-      fetchPatientRoutine();
+      fetchPatientRoutine(true);
     } catch (error) {
       console.error("Error al completar ejercicio:", error);
     }
@@ -228,7 +218,8 @@ const PatientDashboard: React.FC = () => {
     if (!userProfile || !dolorZona) return;
     setSubmittingDolor(true);
     try {
-      const hoyStr = new Date().toISOString().split('T')[0];
+      const d = new Date();
+      const hoyStr = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
       await addDoc(collection(db, 'registros_dolor_diario'), {
         usuario_id: userProfile.id,
         fecha: Timestamp.now(),
@@ -774,16 +765,22 @@ const PatientDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Notas del Fisioterapeuta */}
-                  <div className="glass-card rounded-3xl p-5 border border-teal-200/60 bg-gradient-to-br from-teal-50/60 to-white shadow-sm space-y-2">
-                    <div className="flex items-center gap-2 text-teal-700">
-                      <span className="material-symbols-outlined text-[18px]">chat_bubble</span>
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider">Notas del Fisioterapeuta</h4>
+                  {/* Notas de Bobby (IA) */}
+                  <div className="glass-card rounded-3xl p-5 border border-violet-200/60 bg-gradient-to-br from-violet-50/60 to-white shadow-sm space-y-2">
+                    <div className="flex items-center gap-2 text-violet-700">
+                      <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider">Recomendación de Bobby (IA)</h4>
                     </div>
-                    <p className="text-xs text-slate-600 italic leading-relaxed bg-white/80 p-3 rounded-2xl border border-teal-100">
-                      "Recuerda realizar cada serie manteniendo respiración diafragmática. Si el dolor supera EVA 6, suspende la serie."
-                    </p>
-                    <p className="text-[10px] text-teal-600 font-bold text-right">— Dr. Fisioterapeuta Asignado</p>
+                    {loadingBobby ? (
+                      <div className="space-y-2 py-2">
+                        <div className="h-3 bg-violet-100/80 rounded w-full animate-pulse"></div>
+                        <div className="h-3 bg-violet-100/80 rounded w-5/6 animate-pulse"></div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-600 italic leading-relaxed bg-white/80 p-3 rounded-2xl border border-violet-100">
+                        "{bobbyRecommendation}"
+                      </p>
+                    )}
                   </div>
 
                 </div>

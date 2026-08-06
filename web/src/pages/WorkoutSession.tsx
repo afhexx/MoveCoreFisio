@@ -54,6 +54,7 @@ const WorkoutSession: React.FC = () => {
   const [restTimer, setRestTimer] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
   const [showInlineVideo, setShowInlineVideo] = useState(true);
+  const [hasStarted, setHasStarted] = useState(false);
 
   const timerRef = useRef<any>(null);
 
@@ -62,7 +63,7 @@ const WorkoutSession: React.FC = () => {
     if (!url || typeof url !== 'string') return null;
     try {
       if (url.includes('youtube.com') || url.includes('youtu.be')) {
-        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
         const match = url.match(regExp);
         if (match && match[2].length === 11) {
           return `https://www.youtube.com/embed/${match[2]}?autoplay=1`;
@@ -100,43 +101,43 @@ const WorkoutSession: React.FC = () => {
           snapshot = await getDocs(qStr);
         }
 
-        const list: EjercicioSesion[] = [];
+        const list: EjercicioSesion[] = await Promise.all(
+          snapshot.docs.map(async (d) => {
+            const data = d.data() as ProgresoPaciente;
+            let titulo = 'Ejercicio de Rehabilitación';
+            let zona = 'General';
+            let desc = '';
+            let url = '';
 
-        for (const d of snapshot.docs) {
-          const data = d.data() as ProgresoPaciente;
-          let titulo = 'Ejercicio de Rehabilitación';
-          let zona = 'General';
-          let desc = '';
-          let url = '';
-
-          if (data.ejercicio_id) {
-            try {
-              let exRef: any = data.ejercicio_id;
-              if (typeof exRef === 'string') {
-                exRef = doc(db, 'ejercicios', exRef);
+            if (data.ejercicio_id) {
+              try {
+                let exRef: any = data.ejercicio_id;
+                if (typeof exRef === 'string') {
+                  exRef = doc(db, 'ejercicios', exRef);
+                }
+                const exDoc = await getDoc(exRef);
+                if (exDoc.exists()) {
+                  const exData = exDoc.data() as Ejercicio;
+                  titulo = exData.titulo || titulo;
+                  zona = exData.zona_anatomica || zona;
+                  desc = exData.descripcion || desc;
+                  url = exData.multimedia_url || url;
+                }
+              } catch (exErr) {
+                console.error("Error al obtener detalle del ejercicio:", exErr);
               }
-              const exDoc = await getDoc(exRef);
-              if (exDoc.exists()) {
-                const exData = exDoc.data() as Ejercicio;
-                titulo = exData.titulo || titulo;
-                zona = exData.zona_anatomica || zona;
-                desc = exData.descripcion || desc;
-                url = exData.multimedia_url || url;
-              }
-            } catch (exErr) {
-              console.error("Error al obtener detalle del ejercicio:", exErr);
             }
-          }
 
-          list.push({
-            ...data,
-            id: d.id,
-            tituloEjercicio: titulo,
-            zonaEjercicio: zona,
-            descripcionEjercicio: desc,
-            multimediaUrl: url
-          });
-        }
+            return {
+              ...data,
+              id: d.id,
+              tituloEjercicio: titulo,
+              zonaEjercicio: zona,
+              descripcionEjercicio: desc,
+              multimediaUrl: url
+            };
+          })
+        );
 
         // Filtrar ejercicios de hoy no completados (o si se especificó uno)
         const hoyStr = new Date().toDateString();
@@ -189,7 +190,7 @@ const WorkoutSession: React.FC = () => {
 
   // 1. Manejo del Countdown Inicial (5, 4, 3, 2, 1...)
   useEffect(() => {
-    if (phase === 'INITIAL_COUNTDOWN') {
+    if (phase === 'INITIAL_COUNTDOWN' && hasStarted) {
       if (countdown > 0) {
         timerRef.current = setTimeout(() => setCountdown(prev => prev - 1), 1000);
       } else {
@@ -201,7 +202,7 @@ const WorkoutSession: React.FC = () => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [phase, countdown]);
+  }, [phase, countdown, hasStarted]);
 
   // 2. Timer de Ejercicio Activo
   useEffect(() => {
@@ -341,7 +342,7 @@ const WorkoutSession: React.FC = () => {
       {phase === 'INITIAL_COUNTDOWN' && (
         <div className="max-w-md mx-auto w-full flex-1 flex flex-col items-center justify-center text-center space-y-6">
           <div className="relative flex items-center justify-center">
-            <div className="w-40 h-40 rounded-full bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white text-6xl font-black shadow-2xl shadow-teal-500/40 animate-bounce">
+            <div className={`w-40 h-40 rounded-full bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white text-6xl font-black shadow-2xl shadow-teal-500/40 ${hasStarted ? 'animate-bounce' : ''}`}>
               {countdown}
             </div>
           </div>
@@ -350,7 +351,16 @@ const WorkoutSession: React.FC = () => {
               ¡Prepárate!
             </span>
             <h2 className="text-2xl font-extrabold text-slate-800">{currentEx?.tituloEjercicio}</h2>
-            <p className="text-xs text-slate-500 mt-1">{currentEx?.zonaEjercicio} · {totalSets} series × {repsPerSet} repeticiones</p>
+            <p className="text-xs text-slate-500 mt-1 mb-6">{currentEx?.zonaEjercicio} · {totalSets} series × {repsPerSet} repeticiones</p>
+            
+            {!hasStarted && (
+              <button 
+                onClick={() => setHasStarted(true)}
+                className="mt-4 px-8 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm tracking-widest uppercase transition-all shadow-xl shadow-teal-500/30 flex items-center gap-2 mx-auto active:scale-95"
+              >
+                <Play className="w-5 h-5 fill-current" /> Iniciar Sesión
+              </button>
+            )}
           </div>
         </div>
       )}

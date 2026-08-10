@@ -15,6 +15,15 @@ import {
   Activity,
 } from 'lucide-react';
 
+import {
+  validarCedulaEcuador,
+  validarTelefonoEcuador,
+  validarEdad,
+  validarPeso,
+  validarEstatura,
+  checkUnicidadCampo
+} from '../utils/validationUtils';
+
 const PatientCompleteProfile: React.FC = () => {
   const navigate = useNavigate();
   const { userProfile, refreshUserProfile } = useAuth();
@@ -38,20 +47,76 @@ const PatientCompleteProfile: React.FC = () => {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
-  const isValid =
-    cedula.trim().length >= 5 &&
-    Number(peso) > 0 &&
-    Number(estatura) > 0 &&
-    sexo !== '' &&
-    Number(edad) > 0;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userProfile || !isValid) return;
-    setSubmitting(true);
+    if (!userProfile) return;
     setError('');
 
+    // 1. Validar Cédula Ecuatoriana
+    const valCedula = validarCedulaEcuador(cedula);
+    if (!valCedula.isValid) {
+      setError(valCedula.error || 'Cédula inválida.');
+      return;
+    }
+
+    // 2. Validar Edad
+    const valEdad = validarEdad(Number(edad));
+    if (!valEdad.isValid) {
+      setError(valEdad.error || 'Edad inválida.');
+      return;
+    }
+
+    // 3. Validar Peso
+    const valPeso = validarPeso(Number(peso));
+    if (!valPeso.isValid) {
+      setError(valPeso.error || 'Peso inválido.');
+      return;
+    }
+
+    // 4. Validar Estatura
+    const valEstatura = validarEstatura(Number(estatura));
+    if (!valEstatura.isValid) {
+      setError(valEstatura.error || 'Estatura inválida.');
+      return;
+    }
+
+    // 5. Validar Sexo
+    if (!sexo) {
+      setError('Por favor selecciona tu sexo.');
+      return;
+    }
+
+    // 6. Validar Teléfono si fue ingresado
+    let formattedPhone = telefono;
+    if (telefono.trim()) {
+      const valPhone = validarTelefonoEcuador(telefono);
+      if (!valPhone.isValid) {
+        setError(valPhone.error || 'Teléfono inválido.');
+        return;
+      }
+      formattedPhone = valPhone.formatted || telefono;
+    }
+
+    setSubmitting(true);
+
     try {
+      // 7. Verificar unicidad de Cédula y Teléfono en Firestore
+      const cedulaCheck = await checkUnicidadCampo('cedula', cedula.trim(), userProfile.id);
+      if (!cedulaCheck.isUnique) {
+        setError(cedulaCheck.error || 'Cédula ya registrada por otro usuario.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (formattedPhone) {
+        const phoneCheck = await checkUnicidadCampo('telefono', formattedPhone, userProfile.id);
+        if (!phoneCheck.isUnique) {
+          setError(phoneCheck.error || 'Teléfono ya registrado por otro usuario.');
+          setSubmitting(false);
+          return;
+        }
+      }
+
       const userDocRef = doc(db, 'usuarios', userProfile.id);
       await updateDoc(userDocRef, {
         cedula: cedula.trim(),
@@ -59,7 +124,7 @@ const PatientCompleteProfile: React.FC = () => {
         sexo,
         peso: Number(peso),
         estatura: Number(estatura),
-        ...(telefono.trim() && { telefono: telefono.trim() }),
+        ...(formattedPhone && { telefono: formattedPhone }),
         ...(fechaNacimiento && { fecha_nacimiento: fechaNacimiento }),
       });
 
@@ -141,10 +206,11 @@ const PatientCompleteProfile: React.FC = () => {
             </label>
             <input
               type="text"
+              maxLength={10}
               value={cedula}
-              onChange={(e) => setCedula(e.target.value)}
-              placeholder="Ej: 1234567890"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-emerald-500 focus:outline-none text-sm text-slate-700 font-medium placeholder:text-slate-300"
+              onChange={(e) => setCedula(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              placeholder="Ej: 1722345673 (10 dígitos)"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-emerald-500 focus:outline-none text-sm text-slate-700 font-mono placeholder:text-slate-300"
               required
             />
           </div>
@@ -279,7 +345,7 @@ const PatientCompleteProfile: React.FC = () => {
 
             <button
               type="submit"
-              disabled={!isValid || submitting}
+              disabled={submitting}
               className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-500 text-white text-xs font-extrabold tracking-wider uppercase shadow-md shadow-emerald-500/25 hover:shadow-lg hover:shadow-emerald-500/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {submitting ? (

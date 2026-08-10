@@ -128,10 +128,16 @@ fun RegisterScreen(
             )
             val fieldShape = RoundedCornerShape(12.dp)
 
+            var localError by remember { mutableStateOf<String?>(null) }
+
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
-                label = { Text("Nombre Completo", color = TextSecondary) },
+                onValueChange = { 
+                    if (!it.startsWith(" ")) {
+                        name = it 
+                    }
+                },
+                label = { Text("Nombre Completo (Mínimo 2 palabras)", color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors,
                 shape = fieldShape
@@ -140,8 +146,15 @@ fun RegisterScreen(
             
             OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it },
-                label = { Text("Teléfono Móvil", color = TextSecondary) },
+                onValueChange = { 
+                    val cleaned = it.replace(" ", "")
+                    phone = if (cleaned.startsWith("09") && cleaned.length <= 10) {
+                        "+593" + cleaned.substring(1)
+                    } else {
+                        cleaned
+                    }
+                },
+                label = { Text("Teléfono Móvil (+593)", color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors,
                 shape = fieldShape
@@ -177,6 +190,12 @@ fun RegisterScreen(
                 colors = fieldColors,
                 shape = fieldShape
             )
+            Text(
+                text = "Mínimo 6 caracteres, incluir letras y al menos 1 carácter especial (ej: @, #, $, !).",
+                color = TextSecondary,
+                fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp)
+            )
             
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -209,7 +228,14 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (authState is AuthState.Error) {
+            if (localError != null) {
+                Text(
+                    text = localError!!,
+                    color = Danger,
+                    style = AppTypography.bodySmall,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+            } else if (authState is AuthState.Error) {
                 Text(
                     text = (authState as AuthState.Error).message,
                     color = Danger,
@@ -220,10 +246,43 @@ fun RegisterScreen(
 
             Button(
                 onClick = { 
+                    localError = null
+                    val nameVal = com.example.movecorefisio.util.ValidationUtils.validarNombreCompleto(name)
+                    if (!nameVal.isValid) {
+                        localError = nameVal.error
+                        return@Button
+                    }
+
+                    val emailVal = com.example.movecorefisio.util.ValidationUtils.validarCorreoElectronico(email)
+                    if (!emailVal.isValid) {
+                        localError = emailVal.error
+                        return@Button
+                    }
+
+                    val passVal = com.example.movecorefisio.util.ValidationUtils.validarContrasenaSegura(password)
+                    if (!passVal.isValid) {
+                        localError = passVal.error
+                        return@Button
+                    }
+
+                    if (birthDate.isNotBlank()) {
+                        val birthVal = com.example.movecorefisio.util.ValidationUtils.validarFechaNacimientoMinima(birthDate, 13)
+                        if (!birthVal.isValid) {
+                            localError = birthVal.error
+                            return@Button
+                        }
+                    }
+
+                    if (phone.isNotBlank()) {
+                        val phoneVal = com.example.movecorefisio.util.ValidationUtils.validarTelefonoEcuador(phone)
+                        if (!phoneVal.isValid) {
+                            localError = phoneVal.error
+                            return@Button
+                        }
+                    }
+
                     if (acceptedPolicies) {
                         viewModel.register(email, password, name, phone, birthDate, sex, role)
-                    } else {
-                        // could show error
                     }
                 },
                 modifier = Modifier

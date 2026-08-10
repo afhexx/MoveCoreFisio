@@ -8,9 +8,18 @@ import {
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { UserRole } from '../firebase/types';
-import { Activity, Mail, Lock, User, UserPlus, LogIn, Phone, Calendar } from 'lucide-react';
+import { Activity, Mail, Lock, User, UserPlus, LogIn, Phone, Calendar, Info } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
+
+import { 
+  validarNombreCompleto, 
+  validarTelefonoEcuador, 
+  validarCorreoElectronico,
+  validarContrasenaSegura,
+  validarFechaNacimientoMinima,
+  checkUnicidadCampo 
+} from '../utils/validationUtils';
 
 const Login: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -45,9 +54,61 @@ const Login: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    if (!isLogin && !acceptTerms) {
-      setError('Debes aceptar el consentimiento informado y políticas de privacidad para registrarte.');
+    // Validar Correo Electrónico
+    const valEmail = validarCorreoElectronico(email);
+    if (!valEmail.isValid) {
+      setError(valEmail.error || 'Correo electrónico inválido.');
       return;
+    }
+
+    if (!isLogin) {
+      if (!acceptTerms) {
+        setError('Debes aceptar el consentimiento informado y políticas de privacidad para registrarte.');
+        return;
+      }
+
+      // Validar Nombre
+      const valNombre = validarNombreCompleto(name);
+      if (!valNombre.isValid) {
+        setError(valNombre.error || 'Nombre inválido.');
+        return;
+      }
+
+      // Validar Contraseña Segura
+      const valPass = validarContrasenaSegura(password);
+      if (!valPass.isValid) {
+        setError(valPass.error || 'Contraseña inválida.');
+        return;
+      }
+
+      // Validar Fecha de Nacimiento (mínimo 13 años)
+      if (birthdate) {
+        const valFecha = validarFechaNacimientoMinima(birthdate, 13);
+        if (!valFecha.isValid) {
+          setError(valFecha.error || 'Debes tener al menos 13 años.');
+          return;
+        }
+      }
+
+      // Validar Teléfono si fue ingresado
+      let formattedPhone = phone;
+      if (phone.trim()) {
+        const valPhone = validarTelefonoEcuador(phone);
+        if (!valPhone.isValid) {
+          setError(valPhone.error || 'Teléfono inválido.');
+          return;
+        }
+        formattedPhone = valPhone.formatted || phone;
+      }
+
+      // Verificar unicidad de Teléfono en Firestore
+      if (formattedPhone) {
+        const phoneCheck = await checkUnicidadCampo('telefono', formattedPhone);
+        if (!phoneCheck.isUnique) {
+          setError(phoneCheck.error || 'El teléfono ya está registrado.');
+          return;
+        }
+      }
     }
 
     setLoading(true);
@@ -55,25 +116,28 @@ const Login: React.FC = () => {
     try {
       if (isLogin) {
         // Iniciar Sesión
-        await signInWithEmailAndPassword(auth, email, password);
+        await signInWithEmailAndPassword(auth, email.trim(), password);
         navigate('/');
       } else {
         // Registrarse
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const valNombre = validarNombreCompleto(name);
+        const valPhone = phone.trim() ? validarTelefonoEcuador(phone) : { formatted: '' };
+
+        const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const user = userCredential.user;
 
-        await updateProfile(user, { displayName: name });
+        await updateProfile(user, { displayName: valNombre.formatted || name.trim() });
 
         const userDocRef = doc(db, 'usuarios', user.uid);
         await setDoc(userDocRef, {
           id: user.uid,
-          nombre: name,
-          correo: email,
+          nombre: valNombre.formatted || name.trim(),
+          correo: email.trim(),
           rol: role,
           fecha_registro: Timestamp.now(),
           acepto_politicas: true,
           fecha_aceptacion: Timestamp.now(),
-          telefono: phone,
+          telefono: valPhone.formatted || phone.trim(),
           fecha_nacimiento: birthdate,
           sexo: sex
         });
@@ -222,6 +286,12 @@ const Login: React.FC = () => {
                 className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-emerald-500 focus:outline-none text-sm text-slate-700"
               />
             </div>
+            {!isLogin && (
+              <p className="text-[11px] text-teal-700 font-medium mt-1.5 flex items-start gap-1 bg-teal-50/60 p-2 rounded-lg border border-teal-100">
+                <Info className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
+                <span>La contraseña debe tener mínimo 6 caracteres, incluir letras y al menos un carácter especial (ejemplo: @, #, $, !, %, *).</span>
+              </p>
+            )}
           </div>
 
           {/* Campo Rol (Solo registro) */}

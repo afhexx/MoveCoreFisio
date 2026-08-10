@@ -2,13 +2,21 @@ import { collection, getDocs, query, where, doc, getDoc } from 'firebase/firesto
 import { db } from '../firebase/config';
 import { Ejercicio, Usuario, ProgresoPaciente } from '../firebase/types';
 
+import { AtlasRegion } from '../data/atlasRegions';
+import { PainEntry } from '../data/painDictionary';
+import { getAtlasRegionsFromFirestore, getPainDictionaryFromFirestore } from './atlasService';
+
 interface CacheState {
   exercises: Ejercicio[] | null;
   patients: Usuario[] | null;
   patientRoutine: Record<string, any[]>;
+  atlasRegions: AtlasRegion[] | null;
+  painDictionary: PainEntry[] | null;
   exercisesLastFetch: number;
   patientsLastFetch: number;
   patientRoutineLastFetch: Record<string, number>;
+  atlasRegionsLastFetch: number;
+  painDictionaryLastFetch: number;
 }
 
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutos
@@ -17,10 +25,37 @@ const cache: CacheState = {
   exercises: null,
   patients: null,
   patientRoutine: {},
+  atlasRegions: null,
+  painDictionary: null,
   exercisesLastFetch: 0,
   patientsLastFetch: 0,
-  patientRoutineLastFetch: {}
+  patientRoutineLastFetch: {},
+  atlasRegionsLastFetch: 0,
+  painDictionaryLastFetch: 0
 };
+
+export const getCachedAtlasRegions = async (forceRefresh = false): Promise<AtlasRegion[]> => {
+  const now = Date.now();
+  if (!forceRefresh && cache.atlasRegions && (now - cache.atlasRegionsLastFetch < CACHE_TTL)) {
+    return cache.atlasRegions;
+  }
+  const list = await getAtlasRegionsFromFirestore();
+  cache.atlasRegions = list;
+  cache.atlasRegionsLastFetch = Date.now();
+  return list;
+};
+
+export const getCachedPainDictionary = async (forceRefresh = false): Promise<PainEntry[]> => {
+  const now = Date.now();
+  if (!forceRefresh && cache.painDictionary && (now - cache.painDictionaryLastFetch < CACHE_TTL)) {
+    return cache.painDictionary;
+  }
+  const list = await getPainDictionaryFromFirestore();
+  cache.painDictionary = list;
+  cache.painDictionaryLastFetch = Date.now();
+  return list;
+};
+
 
 export const getCachedExercises = async (forceRefresh = false): Promise<Ejercicio[]> => {
   const now = Date.now();

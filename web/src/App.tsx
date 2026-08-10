@@ -19,6 +19,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminExercises from './pages/AdminExercises';
 import AdminRevista from './pages/AdminRevista';
 import AdminRoutineAssigner from './pages/AdminRoutineAssigner';
+import AdminAtlasPage from './pages/AdminAtlasPage';
 
 // Páginas Privadas - Pacientes
 import PatientDashboard from './pages/PatientDashboard';
@@ -65,6 +66,7 @@ const App: React.FC = () => {
             <Route path="ejercicios" element={<AdminExercises />} />
             <Route path="revista" element={<AdminRevista />} />
             <Route path="rutinas" element={<AdminRoutineAssigner />} />
+            <Route path="atlas" element={<AdminAtlasPage />} />
           </Route>
 
           {/* Redirección por defecto para cualquier ruta no válida */}

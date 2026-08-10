@@ -32,6 +32,7 @@ import { ATLAS_REGIONS } from '../data/atlasRegions';
 import InteractiveEduCards from '../components/InteractiveEduCards';
 import { generateBobbyRecommendation } from '../services/aiContentService';
 import { getCachedPatientRoutine } from '../services/dataCache';
+import { verificarAlertasAutomaticasPaciente } from '../services/notificationService';
 
 // ─── Zonas del maniquí con colores por defecto ─────────────────────
 const BODY_ZONES_MAP = ATLAS_REGIONS.map(r => ({
@@ -135,9 +136,24 @@ const PatientDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchPatientRoutine();
-    fetchDolorHoy();
+    const initPatientDashboard = async () => {
+      await fetchPatientRoutine();
+      await fetchDolorHoy();
+    };
+    initPatientDashboard();
   }, [userProfile]);
+
+  // Ejecutar verificador de notificaciones inteligentes una vez obtenidos datos de ejercicios y dolor
+  useEffect(() => {
+    if (userProfile && totalHoy >= 0) {
+      verificarAlertasAutomaticasPaciente(
+        userProfile,
+        totalHoy,
+        completadosHoy,
+        registrosDolorHoy.length
+      ).catch(err => console.warn('Error en auto-check de notificaciones:', err));
+    }
+  }, [userProfile, totalHoy, completadosHoy, registrosDolorHoy.length]);
 
   // Fetch Bobby Recommendation
   useEffect(() => {

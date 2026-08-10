@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AlertTriangle, Shield, Lightbulb, RotateCw } from 'lucide-react';
 import { PAIN_DICTIONARY, type PainEntry } from '../data/painDictionary';
+import { getCachedPainDictionary } from '../services/dataCache';
 
 /** Propiedades del componente de tarjetas educativas */
 interface InteractiveEduCardsProps {
@@ -184,8 +185,20 @@ export default function InteractiveEduCards({
   zona,
   className = '',
 }: InteractiveEduCardsProps) {
+  const [dictionary, setDictionary] = useState<PainEntry[]>(PAIN_DICTIONARY);
+
+  useEffect(() => {
+    let isMounted = true;
+    getCachedPainDictionary().then(data => {
+      if (isMounted && data.length > 0) {
+        setDictionary(data);
+      }
+    }).catch(err => console.warn('Usando diccionario estático:', err));
+    return () => { isMounted = false; };
+  }, []);
+
   // Filtrar las entradas del diccionario por la zona indicada
-  const entries = PAIN_DICTIONARY.filter((entry) => entry.zona === zona);
+  const entries = dictionary.filter((entry) => entry.zona === zona);
 
   if (entries.length === 0) {
     return (

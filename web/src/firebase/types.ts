@@ -172,3 +172,75 @@ export interface RegistroDolorDiario {
   /** Nivel de dolor del 0 al 10 autoreportado */
   nivel: number;
 }
+
+/**
+ * Notificaciones en tiempo real para pacientes.
+ * Colección: `/notificaciones`
+ */
+export interface Notificacion {
+  id: string;
+  /** UID del usuario paciente destinatario */
+  usuario_id: string;
+  titulo: string;
+  mensaje: string;
+  tipo: 'racha' | 'rutina' | 'dolor' | 'hito' | 'preconsulta' | 'revista';
+  leida: boolean;
+  fecha_creacion: Timestamp;
+  link?: string;
+  metadata?: Record<string, any>;
+}
+
+/**
+ * Estructura anatómica almacenada en Firestore.
+ * Subcolección: `/atlas_regiones/{region_id}/estructuras`
+ */
+export interface EstructuraAnatomicaDoc {
+  id: string;
+  name: string;
+  nameEn: string;
+  layer: 'skin' | 'muscles' | 'vessels' | 'nerves' | 'bones';
+  type: 'muscle' | 'bone' | 'artery' | 'vein' | 'nerve' | 'ligament' | 'tendon' | 'cartilage' | 'organ' | 'fascia';
+  description: string;
+  function?: string;
+  position: { x: number; y: number };
+  relatedInjuries: string[];
+}
+
+/**
+ * Región anatómica del atlas almacenada en Firestore.
+ * Colección: `/atlas_regiones`
+ */
+export interface AtlasRegionDoc {
+  id: string;
+  name: string;
+  nameEn: string;
+  icon: string;
+  thumbnail: string;
+  views: ('front' | 'back' | 'lateral')[];
+  layers: {
+    skin: string;
+    muscles: string;
+    vessels: string;
+    nerves: string;
+    bones: string;
+  };
+  clickAreas: { top: string; left: string; width: string; height: string }[];
+  injuries: string[];
+  structures?: EstructuraAnatomicaDoc[];
+}
+
+/**
+ * Entrada de lesión/dolor para tarjetas educativas.
+ * Colección: `/diccionario_lesiones`
+ */
+export interface PainEntryDoc {
+  id: string;
+  zona: string;
+  titulo: string;
+  sintoma: string;
+  causas: string[];
+  prevencion: string[];
+  emoji: string;
+  severidad: 'leve' | 'moderada' | 'alta';
+}
+

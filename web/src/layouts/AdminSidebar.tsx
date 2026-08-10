@@ -32,6 +32,11 @@ const AdminSidebar: React.FC = () => {
       path: '/fisioterapeuta/revista',
       name: 'Editor de Revista',
       icon: 'auto_stories'
+    },
+    {
+      path: '/fisioterapeuta/atlas',
+      name: 'Gestor de Atlas & Lesiones',
+      icon: 'menu_book'
     }
   ];
 

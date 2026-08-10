@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
+import NotificationCenter from '../components/NotificationCenter';
 
 const PublicLayout: React.FC = () => {
   const { user, userProfile, logout } = useAuth();
@@ -74,6 +75,7 @@ const PublicLayout: React.FC = () => {
           <div className="hidden md:flex items-center justify-end gap-3">
             {user ? (
               <>
+                {userProfile?.rol === 'paciente' && <NotificationCenter />}
                 <span className="text-xs text-slate-500">
                   Hola, <span className="font-semibold text-teal-600">{userProfile?.nombre}</span>
                 </span>

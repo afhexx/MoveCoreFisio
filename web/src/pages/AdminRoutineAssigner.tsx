@@ -6,6 +6,7 @@ import { generatePdfReport } from '../utils/generatePdfReport';
 import { getCachedPatients, getCachedExercises, clearCache } from '../services/dataCache';
 import { useAuth } from '../context/AuthContext';
 import { generateSmartRoutine, AIRoutineResult } from '../services/aiRoutineService';
+import { crearNotificacion } from '../services/notificationService';
 import { 
   Users, 
   UserCheck, 
@@ -342,6 +343,20 @@ const AdminRoutineAssigner: React.FC = () => {
       }
 
       setMsgRutina(`¡${selectedExercises.size} ejercicio(s) prescritos con éxito!`);
+      
+      // Disparar notificación al paciente
+      try {
+        await crearNotificacion(
+          selectedPatient.id,
+          'Nueva Rutina Asignada 🩺',
+          `Tu fisioterapeuta ha asignado ${selectedExercises.size} nuevo(s) ejercicio(s) para tu plan de rehabilitación.`,
+          'rutina',
+          '/dashboard'
+        );
+      } catch (notifErr) {
+        console.warn('Error enviando notificación al paciente:', notifErr);
+      }
+
       setSelectedExercises(new Set());
       
       // Recargar estadísticas del paciente

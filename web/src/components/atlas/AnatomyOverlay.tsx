@@ -25,7 +25,7 @@ import {
   useInteractions,
   FloatingPortal,
 } from '@floating-ui/react';
-import { Info, X, Edit3, Save, Check, Trash2 } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import type { AnatomyLayer } from './LayerSelector';
 
 /* ─── Tipos ──────────────────────────────────────────────── */
@@ -92,101 +92,10 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
   const circleRefs = useRef<Record<string, SVGCircleElement | null>>({});
   const [hoveredStructureId, setHoveredStructureId] = useState<string | null>(null);
 
-  // ─── MODO EDICIÓN (Drag & Drop) ──────────────────────────
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [localPositions, setLocalPositions] = useState<Record<string, {x: number, y: number}>>({});
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [modifiedIds, setModifiedIds] = useState<Set<string>>(new Set());
-  const [copied, setCopied] = useState(false);
-  const hasDragged = useRef(false);
-
-  // Initialize local positions from props
-  useEffect(() => {
-    const newPos = { ...localPositions };
-    let hasChanges = false;
-    structures.forEach(s => {
-      if (!newPos[s.id] && !modifiedIds.has(s.id)) {
-        newPos[s.id] = { ...s.position };
-        hasChanges = true;
-      }
-    });
-    if (hasChanges) {
-      setLocalPositions(newPos);
-    }
-  }, [structures, activeLayer]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handlePointerDown = (e: React.PointerEvent, id: string) => {
-    if (!isEditMode) return;
-    e.stopPropagation();
-    hasDragged.current = false;
-    setDraggingId(id);
-    setReferenceEl(null);
-    onStructureSelect?.(null);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isEditMode || !draggingId || !svgRef.current) return;
-    e.preventDefault();
-    hasDragged.current = true;
-
-    const svg = svgRef.current;
-    const CTM = svg.getScreenCTM();
-    if (!CTM) return;
-
-    const svgX = (e.clientX - CTM.e) / CTM.a;
-    const svgY = (e.clientY - CTM.f) / CTM.d;
-
-    setLocalPositions(prev => ({
-      ...prev,
-      [draggingId]: { x: Math.round(svgX), y: Math.round(svgY) }
-    }));
-    setModifiedIds(prev => new Set(prev).add(draggingId));
-  };
-
-  const handlePointerUp = () => {
-    setDraggingId(null);
-  };
-
-  const [isSaving, setIsSaving] = useState(false);
-
-  const saveCoordinates = async () => {
-    if (modifiedIds.size === 0) return;
-    setIsSaving(true);
-    
-    const updates = Array.from(modifiedIds).map(id => ({
-      id,
-      x: localPositions[id].x,
-      y: localPositions[id].y
-    }));
-
-    try {
-      const res = await fetch('/api/save-coordinates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates)
-      });
-      if (res.ok) {
-        setCopied(true);
-        setTimeout(() => {
-          setCopied(false);
-          setModifiedIds(new Set());
-        }, 1500);
-      } else {
-        alert("Error al guardar en el archivo");
-      }
-    } catch (e) {
-      console.error(e);
-      alert("Error de red al intentar guardar");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   // ─── Floating UI setup ──────────────────────────────────
   const { refs, floatingStyles, context } = useFloating({
     elements: { reference: referenceEl },
-    open: !!selectedStructure && !isEditMode,
+    open: !!selectedStructure,
     onOpenChange: (open) => {
       if (!open) {
         onStructureSelect?.(null);
@@ -206,12 +115,12 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
   const { getFloatingProps } = useInteractions([dismiss]);
 
   useEffect(() => {
-    if (selectedStructureId && circleRefs.current[selectedStructureId] && !isEditMode) {
+    if (selectedStructureId && circleRefs.current[selectedStructureId]) {
       setReferenceEl(circleRefs.current[selectedStructureId]);
     } else {
       setReferenceEl(null);
     }
-  }, [selectedStructureId, isEditMode]);
+  }, [selectedStructureId]);
 
   useEffect(() => {
     onStructureSelect?.(null);
@@ -220,25 +129,6 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
 
   const handlePointClick = useCallback(
     (structure: OverlayStructure) => {
-      if (isEditMode) {
-        if (hasDragged.current) return; // Si fue un arrastre, ignorar el click
-        setModifiedIds(prev => {
-          const next = new Set(prev);
-          if (next.has(structure.id)) {
-            next.delete(structure.id);
-            // Revert to original position if deselected
-            const originalPos = structures.find(s => s.id === structure.id)?.position;
-            if (originalPos) {
-              setLocalPositions(p => ({ ...p, [structure.id]: { ...originalPos } }));
-            }
-          } else {
-            next.add(structure.id);
-          }
-          return next;
-        });
-        return;
-      }
-
       if (selectedStructureId === structure.id) {
         onStructureSelect?.(null);
         setReferenceEl(null);
@@ -247,67 +137,17 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
         onStructureSelect?.(structure);
       }
     },
-    [selectedStructureId, onStructureSelect, isEditMode, structures]
+    [selectedStructureId, onStructureSelect]
   );
 
   return (
     <>
-      {/* Botón flotante para activar MODO EDICIÓN */}
-      <button
-        onClick={() => setIsEditMode(!isEditMode)}
-        className={`absolute top-2 left-2 z-50 p-2 rounded-xl shadow-lg transition-all flex items-center gap-2 font-bold text-xs ${
-          isEditMode 
-            ? 'bg-amber-500 text-white shadow-amber-500/30' 
-            : 'bg-white/80 text-slate-500 hover:bg-white hover:text-slate-800 backdrop-blur'
-        }`}
-      >
-        <Edit3 className="w-4 h-4" />
-        {isEditMode ? 'MODO EDICIÓN ACTIVO' : 'Editar Puntos'}
-      </button>
-
-      {/* Mini Panel de MODO EDICIÓN */}
-      {isEditMode && modifiedIds.size > 0 && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] bg-slate-900/95 backdrop-blur-md rounded-full shadow-2xl p-2 flex items-center gap-2 border border-slate-700">
-          <button 
-            onClick={() => {
-              setModifiedIds(new Set());
-              const resetPos = { ...localPositions };
-              structures.forEach(s => {
-                resetPos[s.id] = { ...s.position };
-              });
-              setLocalPositions(resetPos);
-            }}
-            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-full text-xs font-bold transition-colors flex gap-2 items-center"
-            title="Descartar cambios"
-            disabled={isSaving}
-          >
-            <Trash2 className="w-4 h-4" />
-            DESCARTAR
-          </button>
-          
-          <button 
-            onClick={saveCoordinates}
-            disabled={isSaving || copied}
-            className={`px-6 py-2 text-white rounded-full text-xs font-bold tracking-wider flex items-center gap-2 transition-colors ${
-              copied ? 'bg-emerald-500' : 'bg-blue-500 hover:bg-blue-400'
-            }`}
-          >
-            {copied ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {copied ? 'GUARDADO' : isSaving ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
-          </button>
-        </div>
-      )}
-
       {/* SVG Overlay — escala perfecta con viewBox */}
       <svg
-        ref={svgRef}
         viewBox="0 0 1000 1000"
-        className={`absolute inset-0 w-full h-full ${isEditMode ? 'cursor-crosshair' : ''}`}
-        style={{ zIndex: 15, pointerEvents: isEditMode ? 'auto' : 'none' }}
+        className="absolute inset-0 w-full h-full"
+        style={{ zIndex: 15, pointerEvents: 'none' }}
         preserveAspectRatio="xMidYMid meet"
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
       >
         <defs>
           {/* Filtro holográfico fuerte para el resplandor de fondo */}
@@ -331,12 +171,10 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
         </defs>
 
         {visibleStructures.map((structure) => {
-          const pos = localPositions[structure.id] || structure.position;
-          const { x, y } = pos;
-          const color = '#3b82f6'; // Azul vibrante para todos los puntos
+          const { x, y } = structure.position;
+          const color = '#3b82f6'; // Azul vibrante
           const isSelected = selectedStructureId === structure.id;
           const isHovered = hoveredStructureId === structure.id;
-          const isDraggingThis = draggingId === structure.id;
 
           return (
             <g key={structure.id}>
@@ -344,39 +182,37 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
               <circle
                 cx={x}
                 cy={y}
-                r={isEditMode ? 10 : 24} // Más pequeño en modo edición para ver qué hay debajo
+                r={24}
                 fill={color}
-                opacity={isEditMode ? 0.8 : 0.35}
+                opacity={0.35}
                 filter="url(#hologram)"
               />
               
-              {/* Onda holográfica que se expande constantemente (oculta en modo edición) */}
-              {!isEditMode && (
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={24}
-                  fill={color}
-                  opacity={0.4}
-                  filter="url(#hologram)"
-                >
-                  <animate
-                    attributeName="r"
-                    values="18;50"
-                    dur="2.5s"
-                    repeatCount="indefinite"
-                  />
-                  <animate
-                    attributeName="opacity"
-                    values="0.6;0"
-                    dur="2.5s"
-                    repeatCount="indefinite"
-                  />
-                </circle>
-              )}
+              {/* Onda holográfica que se expande constantemente */}
+              <circle
+                cx={x}
+                cy={y}
+                r={24}
+                fill={color}
+                opacity={0.4}
+                filter="url(#hologram)"
+              >
+                <animate
+                  attributeName="r"
+                  values="18;50"
+                  dur="2.5s"
+                  repeatCount="indefinite"
+                />
+                <animate
+                  attributeName="opacity"
+                  values="0.6;0"
+                  dur="2.5s"
+                  repeatCount="indefinite"
+                />
+              </circle>
 
-              {/* Anillo extra para seleccionado (oculto en modo edición) */}
-              {isSelected && !isEditMode && (
+              {/* Anillo extra para seleccionado */}
+              {isSelected && (
                 <>
                   <circle
                     cx={x}
@@ -418,42 +254,25 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
                 }}
                 cx={x}
                 cy={y}
-                r={isDraggingThis ? 18 : isSelected ? 16 : isHovered && !isEditMode ? 15 : 13}
-                fill={isEditMode && modifiedIds.has(structure.id) ? '#f59e0b' : color} // Naranja si fue editado
+                r={isSelected ? 16 : isHovered ? 15 : 13}
+                fill={color}
                 stroke="white"
-                strokeWidth={isDraggingThis ? 5 : isSelected ? 4 : isHovered && !isEditMode ? 3.5 : 2.5}
+                strokeWidth={isSelected ? 4 : isHovered ? 3.5 : 2.5}
                 style={{
-                  transition: isDraggingThis ? 'none' : 'r 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), stroke-width 0.2s ease, fill 0.3s',
-                  filter: isDraggingThis || isSelected ? 'url(#glow)' : isHovered && !isEditMode ? 'drop-shadow(0px 3px 6px rgba(0,0,0,0.5))' : 'drop-shadow(0px 2px 5px rgba(0,0,0,0.4))',
-                  opacity: selectedStructureId && !isSelected && !isEditMode ? 0.4 : 1,
-                  cursor: isEditMode ? 'grab' : 'auto',
+                  transition: 'r 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), stroke-width 0.2s ease, fill 0.3s',
+                  filter: isSelected ? 'url(#glow)' : isHovered ? 'drop-shadow(0px 3px 6px rgba(0,0,0,0.5))' : 'drop-shadow(0px 2px 5px rgba(0,0,0,0.4))',
+                  opacity: selectedStructureId && !isSelected ? 0.4 : 1,
                 }}
               />
 
-              {/* Nombre flotante en modo edición */}
-              {isEditMode && (
-                <text
-                  x={x}
-                  y={y - 25}
-                  textAnchor="middle"
-                  fill="white"
-                  fontSize="14"
-                  fontWeight="bold"
-                  style={{ pointerEvents: 'none', filter: 'drop-shadow(0px 2px 4px rgba(0,0,0,0.8))' }}
-                >
-                  {structure.name}
-                </text>
-              )}
-
-              {/* Área de click / Drag transparente */}
+              {/* Área de click transparente */}
               <circle
                 cx={x}
                 cy={y}
                 r={45} 
                 fill="transparent"
-                style={{ cursor: isEditMode ? (isDraggingThis ? 'grabbing' : 'grab') : 'pointer', pointerEvents: 'auto' }}
+                style={{ cursor: 'pointer', pointerEvents: 'auto' }}
                 onClick={() => handlePointClick(structure)}
-                onPointerDown={(e) => handlePointerDown(e, structure.id)}
                 onMouseEnter={() => setHoveredStructureId(structure.id)}
                 onMouseLeave={() => setHoveredStructureId(null)}
               >
@@ -464,8 +283,8 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
         })}
       </svg>
 
-      {/* Popover inteligente (Oculto en modo edición) */}
-      {selectedStructure && referenceEl && !isEditMode && (
+      {/* Popover inteligente */}
+      {selectedStructure && referenceEl && (
         <FloatingPortal>
           <div
             ref={refs.setFloating}

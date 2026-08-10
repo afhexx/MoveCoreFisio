@@ -11,6 +11,8 @@ const PublicLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  const isInsidePanel = location.pathname.includes('/paciente') || location.pathname.includes('/fisioterapeuta') || location.pathname.includes('/dashboard');
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -75,7 +77,6 @@ const PublicLayout: React.FC = () => {
           <div className="hidden md:flex items-center justify-end gap-3">
             {user ? (
               <>
-                {userProfile?.rol === 'paciente' && <NotificationCenter />}
                 <span className="text-xs text-slate-500">
                   Hola, <span className="font-semibold text-teal-600">{userProfile?.nombre}</span>
                 </span>
@@ -93,6 +94,13 @@ const PublicLayout: React.FC = () => {
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
+
+                {/* Campana al final a la derecha del todo - Únicamente al ingresar al panel */}
+                {isInsidePanel && userProfile?.rol === 'paciente' && (
+                  <div className="ml-1 shrink-0">
+                    <NotificationCenter />
+                  </div>
+                )}
               </>
             ) : (
               <>

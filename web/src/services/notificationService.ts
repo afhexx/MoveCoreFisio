@@ -5,7 +5,6 @@ import {
   doc, 
   query, 
   where, 
-  orderBy, 
   onSnapshot, 
   getDocs, 
   Timestamp, 
@@ -71,8 +70,11 @@ export const crearNotificacion = async (
       ...(metadata ? { metadata } : {})
     });
 
-    // Intentar lanzar el banner flotante si el usuario tiene la app abierta o minimizada
-    mostrarBannerEmergenteNativo(titulo, mensaje);
+    try {
+      mostrarBannerEmergenteNativo(titulo, mensaje);
+    } catch (e) {
+      console.warn('Banner nativo no disponible:', e);
+    }
 
     return docRef.id;
   } catch (error) {
@@ -91,21 +93,36 @@ export const suscribirNotificaciones = (
 ) => {
   const q = query(
     collection(db, 'notificaciones'),
-    where('usuario_id', '==', usuarioId),
-    orderBy('fecha_creacion', 'desc')
+    where('usuario_id', '==', usuarioId)
   );
 
-  return onSnapshot(q, (snapshot) => {
-    const notifs: Notificacion[] = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data()
-    })) as Notificacion[];
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const notifs: Notificacion[] = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      })) as Notificacion[];
 
-    onUpdate(notifs);
-  }, (err) => {
-    console.warn('Error en listener de notificaciones:', err);
-    onUpdate([]);
-  });
+      // Ordenar en memoria por fecha_creacion desc para evitar requerir índices compuestos en Firestore
+      notifs.sort((a, b) => {
+        const getMillis = (ts: any) => {
+          if (!ts) return 0;
+          if (typeof ts.toMillis === 'function') return ts.toMillis();
+          if (typeof ts.toDate === 'function') return ts.toDate().getTime();
+          if (ts.seconds) return ts.seconds * 1000;
+          return new Date(ts).getTime() || 0;
+        };
+        return getMillis(b.fecha_creacion) - getMillis(a.fecha_creacion);
+      });
+
+      onUpdate(notifs);
+    },
+    (err) => {
+      console.warn('Error en listener de notificaciones:', err);
+      onUpdate([]);
+    }
+  );
 };
 
 /**

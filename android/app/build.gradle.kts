@@ -73,4 +73,24 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
+    implementation(libs.firebase.messaging)
+
+    // Google Fonts
+    implementation("androidx.compose.ui:ui-text-google-fonts:1.7.8")
+
+    // Coil (image loading)
+    implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // ExoPlayer / Media3 (video)
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
+
+    // Generative AI (Bobby IA / Gemini)
+    implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
+
+    // Material Icons Extended
+    implementation("androidx.compose.material:material-icons-extended")
+
+    // DataStore (preferences caching)
+    implementation("androidx.datastore:datastore-preferences:1.1.4")
 }

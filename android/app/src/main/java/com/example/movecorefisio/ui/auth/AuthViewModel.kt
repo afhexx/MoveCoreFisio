@@ -1,48 +1,46 @@
 package com.example.movecorefisio.ui.auth
 
 import androidx.lifecycle.ViewModel
-import com.google.firebase.auth.FirebaseAuth
+import com.example.movecorefisio.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val auth: FirebaseAuth
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
-    private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
-    val authState: StateFlow<AuthState> = _authState.asStateFlow()
+    val authState: StateFlow<AuthState> = authRepository.authState
+    val userRole: StateFlow<String?> = authRepository.userRole
 
     fun checkCurrentUser() {
-        val user = auth.currentUser
-        if (user != null) {
-            _authState.value = AuthState.Authenticated(user.uid)
-        }
+        authRepository.checkCurrentUser()
     }
 
     fun login(email: String, pass: String) {
         if (email.isBlank() || pass.isBlank()) {
-            _authState.value = AuthState.Error("Llena todos los campos")
+            // Error state is handled by the repo if we want, but local validation is fine
+            // However, the repo is the source of truth now.
+            authRepository.login(email, pass)
             return
         }
-        _authState.value = AuthState.Loading
-        auth.signInWithEmailAndPassword(email, pass)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    _authState.value = AuthState.Authenticated(task.result.user?.uid ?: "")
-                } else {
-                    _authState.value = AuthState.Error(task.exception?.message ?: "Error al iniciar sesión")
-                }
-            }
+        authRepository.login(email, pass)
     }
-}
 
-sealed class AuthState {
-    object Idle : AuthState()
-    object Loading : AuthState()
-    data class Authenticated(val userId: String) : AuthState()
-    data class Error(val message: String) : AuthState()
+    fun register(
+        email: String,
+        pass: String,
+        name: String,
+        phone: String,
+        birthDate: String,
+        sex: String,
+        role: String
+    ) {
+        authRepository.register(email, pass, name, phone, birthDate, sex, role)
+    }
+
+    fun signOut() {
+        authRepository.signOut()
+    }
 }

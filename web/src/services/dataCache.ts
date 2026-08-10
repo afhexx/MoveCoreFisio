@@ -153,7 +153,7 @@ export const getCachedPatientRoutine = async (userId: string, forceRefresh = fal
     })
   );
 
-  list.sort((a, b) => a.fecha.seconds - b.fecha.seconds);
+  list.sort((a, b) => (a.fecha?.seconds || 0) - (b.fecha?.seconds || 0));
   cache.patientRoutine[userId] = list;
   cache.patientRoutineLastFetch[userId] = Date.now();
 

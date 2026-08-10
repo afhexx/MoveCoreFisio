@@ -8,6 +8,13 @@ import { useAuth } from '../context/AuthContext';
 import { generateSmartRoutine, AIRoutineResult } from '../services/aiRoutineService';
 import { crearNotificacion } from '../services/notificationService';
 import { 
+  validarCedulaEcuador, 
+  validarEdad, 
+  validarPeso, 
+  validarEstatura, 
+  checkUnicidadCampo 
+} from '../utils/validationUtils';
+import { 
   Users, 
   UserCheck, 
   Calendar, 
@@ -22,7 +29,10 @@ import {
   HeartPulse,
   Download,
   Wand2,
-  Upload
+  Upload,
+  Bell,
+  Send,
+  X
 } from 'lucide-react';
 
 const AdminRoutineAssigner: React.FC = () => {
@@ -32,6 +42,13 @@ const AdminRoutineAssigner: React.FC = () => {
   const [selectedPatient, setSelectedPatient] = useState<Usuario | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   
+  // Estado para envío de Notificaciones Personalizadas
+  const [isNotifModalOpen, setIsNotifModalOpen] = useState(false);
+  const [notifTitulo, setNotifTitulo] = useState('Recordatorio de Rehabilitación 🩺');
+  const [notifMensaje, setNotifMensaje] = useState('Hola, recuerda realizar tus ejercicios de hoy para mantener tu racha activa.');
+  const [sendingNotif, setSendingNotif] = useState(false);
+  const [notifSuccess, setNotifSuccess] = useState('');
+
   // Estados de Ficha Clínica
   const [cedula, setCedula] = useState('');
   const [edad, setEdad] = useState(0);
@@ -263,13 +280,57 @@ const AdminRoutineAssigner: React.FC = () => {
   const handleUpdateClinic = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPatient) return;
-    setSavingClinic(true);
     setMsgClinica('');
+
+    // 1. Validar Cédula Ecuatoriana si se ingresó
+    if (cedula.trim()) {
+      const valCedula = validarCedulaEcuador(cedula);
+      if (!valCedula.isValid) {
+        alert(valCedula.error || 'Cédula inválida.');
+        return;
+      }
+
+      // Verificar unicidad en Firestore
+      const cedulaCheck = await checkUnicidadCampo('cedula', cedula.trim(), selectedPatient.id);
+      if (!cedulaCheck.isUnique) {
+        alert(cedulaCheck.error || 'La cédula ya está registrada por otro paciente.');
+        return;
+      }
+    }
+
+    // 2. Validar Edad
+    if (edad) {
+      const valEdad = validarEdad(Number(edad));
+      if (!valEdad.isValid) {
+        alert(valEdad.error || 'Edad inválida.');
+        return;
+      }
+    }
+
+    // 3. Validar Peso
+    if (peso) {
+      const valPeso = validarPeso(Number(peso));
+      if (!valPeso.isValid) {
+        alert(valPeso.error || 'Peso inválido.');
+        return;
+      }
+    }
+
+    // 4. Validar Estatura
+    if (estatura) {
+      const valEstatura = validarEstatura(Number(estatura));
+      if (!valEstatura.isValid) {
+        alert(valEstatura.error || 'Estatura inválida.');
+        return;
+      }
+    }
+
+    setSavingClinic(true);
 
     try {
       const patientRef = doc(db, 'usuarios', selectedPatient.id);
       const updatedFields = {
-        cedula,
+        cedula: cedula.trim(),
         edad: Number(edad),
         peso: Number(peso),
         estatura: Number(estatura),
@@ -541,6 +602,31 @@ const AdminRoutineAssigner: React.FC = () => {
     return 'text-red-500';
   };
 
+  const handleSendCustomNotification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatient || !notifTitulo.trim() || !notifMensaje.trim()) return;
+    setSendingNotif(true);
+    try {
+      await crearNotificacion(
+        selectedPatient.id,
+        notifTitulo.trim(),
+        notifMensaje.trim(),
+        'rutina',
+        '/dashboard'
+      );
+      setNotifSuccess(`¡Notificación enviada con éxito a ${selectedPatient.nombre}!`);
+      setTimeout(() => {
+        setNotifSuccess('');
+        setIsNotifModalOpen(false);
+      }, 1500);
+    } catch (err: any) {
+      console.error('Error al enviar la notificación:', err);
+      alert(`Error al enviar la notificación: ${err?.message || 'Error desconocido'}`);
+    } finally {
+      setSendingNotif(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="py-20 text-center">
@@ -630,13 +716,24 @@ const AdminRoutineAssigner: React.FC = () => {
               
               {/* Formulario Ficha Clínica */}
               <div className="glass-panel p-6 rounded-3xl border border-slate-200 bg-white shadow-sm space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
                   <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
                     <FolderHeart className="h-4.5 w-4.5 text-emerald-600" /> Ficha Clínica de Salud
                   </h3>
-                  <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-600 border border-emerald-100">
-                    ID: {selectedPatient.id.substring(0,6)}
-                  </span>
+                  
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsNotifModalOpen(true)}
+                      className="px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs rounded-xl border border-teal-200 flex items-center gap-1.5 shadow-sm transition-all"
+                    >
+                      <Bell className="w-3.5 h-3.5 text-teal-600" />
+                      Enviar Notificación Directa
+                    </button>
+                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-600 border border-emerald-100">
+                      ID: {selectedPatient.id.substring(0,6)}
+                    </span>
+                  </div>
                 </div>
 
                 {msgClinica && (
@@ -1066,6 +1163,117 @@ const AdminRoutineAssigner: React.FC = () => {
         )}
 
       </div>
+
+      {/* ─────────────────────────────────────────────────────────────────────────────
+          MODAL: ENVIAR NOTIFICACIÓN DIRECTA AL PACIENTE
+         ───────────────────────────────────────────────────────────────────────────── */}
+      {isNotifModalOpen && selectedPatient && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                <Bell className="w-4 h-4" />
+                Enviar Notificación Directa
+              </h3>
+              <button onClick={() => setIsNotifModalOpen(false)} className="text-teal-100 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendCustomNotification} className="p-5 space-y-4">
+              <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl text-xs text-teal-900">
+                <span>Destinatario: </span>
+                <span className="font-bold">{selectedPatient.nombre}</span>
+              </div>
+
+              {notifSuccess && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-700 animate-pulse">
+                  {notifSuccess}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Título de la Notificación *</label>
+                <input
+                  type="text"
+                  required
+                  value={notifTitulo}
+                  onChange={(e) => setNotifTitulo(e.target.value)}
+                  placeholder="Ej: Recordatorio de Ejercicios 🩺"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mensaje para el Paciente *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={notifMensaje}
+                  onChange={(e) => setNotifMensaje(e.target.value)}
+                  placeholder="Escribe el aviso personalizado..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              {/* Ajustes rápidos */}
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Mensajes Rápidos Predeterminados:</label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifTitulo('Recordatorio de Racha 🔥');
+                      setNotifMensaje('¡Tu racha está por terminar hoy! Completa tus ejercicios antes de medianoche.');
+                    }}
+                    className="px-2 py-1 bg-amber-50 text-amber-800 text-[10px] font-bold rounded-lg border border-amber-200 hover:bg-amber-100"
+                  >
+                    🔥 Racha
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifTitulo('Nueva Rutina Asignada 🩺');
+                      setNotifMensaje('Tu fisioterapeuta ha actualizado tu plan de ejercicios. ¡Ingresa a revisarlo!');
+                    }}
+                    className="px-2 py-1 bg-teal-50 text-teal-800 text-[10px] font-bold rounded-lg border border-teal-200 hover:bg-teal-100"
+                  >
+                    🩺 Nueva Rutina
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifTitulo('Registro de Dolor Pendiente 📊');
+                      setNotifMensaje('Recuerda calificar tu nivel de dolor diario para ajustar tu plan kinesiológico.');
+                    }}
+                    className="px-2 py-1 bg-rose-50 text-rose-800 text-[10px] font-bold rounded-lg border border-rose-200 hover:bg-rose-100"
+                  >
+                    📊 Dolor Pendiente
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsNotifModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingNotif}
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-teal-600/20"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {sendingNotif ? 'Enviando...' : 'Enviar Notificación'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

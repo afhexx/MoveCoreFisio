@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase/config';
 import { 
@@ -48,6 +48,14 @@ interface EjercicioAsignadoLocal extends ProgresoPaciente {
   multimediaUrl?: string;
 }
 
+const getFechaDate = (fecha: any): Date => {
+  if (!fecha) return new Date();
+  if (typeof fecha.toDate === 'function') return fecha.toDate();
+  if (fecha instanceof Date) return fecha;
+  if (fecha.seconds !== undefined) return new Date(fecha.seconds * 1000);
+  return new Date(fecha);
+};
+
 const PatientDashboard: React.FC = () => {
   const { userProfile } = useAuth();
   const navigate = useNavigate();
@@ -76,8 +84,16 @@ const PatientDashboard: React.FC = () => {
   const [loadingBobby, setLoadingBobby] = useState(true);
 
   // Pestañas activas: 'inicio' | 'rutina' | 'progreso'
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'inicio' | 'rutina' | 'progreso'>('inicio');
   const [rutinaFilter, setRutinaFilter] = useState<'todos' | 'pendientes' | 'completados'>('todos');
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'rutina' || tabParam === 'progreso' || tabParam === 'inicio') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
 
   // ─── Fetch rutina del paciente ─────────────────────────────────────
   const fetchPatientRoutine = async (forceRefresh = false) => {
@@ -95,7 +111,7 @@ const PatientDashboard: React.FC = () => {
       // Calcular ejercicios de hoy
       const hoyStr = new Date().toDateString();
       const deHoy = list.filter(item => {
-        const itemFecha = item.fecha?.toDate ? item.fecha.toDate() : new Date();
+        const itemFecha = getFechaDate(item.fecha);
         return itemFecha.toDateString() === hoyStr;
       });
 
@@ -292,7 +308,7 @@ const PatientDashboard: React.FC = () => {
     const zonasAsignadas = new Set<string>();
 
     rutina.forEach(item => {
-      const itemFecha = item.fecha.toDate();
+      const itemFecha = getFechaDate(item.fecha);
       if (itemFecha.toDateString() === hoyStr) {
         zonasAsignadas.add(item.zonaEjercicio);
         if (item.completado) {
@@ -303,7 +319,7 @@ const PatientDashboard: React.FC = () => {
 
     zonasCompletadas.forEach(zona => {
       // Solo marcar verde si TODOS los ejercicios de esa zona están completados
-      const todosDeZona = rutina.filter(r => r.zonaEjercicio === zona && r.fecha.toDate().toDateString() === hoyStr);
+      const todosDeZona = rutina.filter(r => r.zonaEjercicio === zona && getFechaDate(r.fecha).toDateString() === hoyStr);
       const todosCompletados = todosDeZona.every(r => r.completado);
       if (todosCompletados) {
         map[zona] = { color: 'rgba(16, 185, 129, 0.45)', glow: '0 0 20px rgba(16, 185, 129, 0.4)', label: '¡Rehabilitado hoy! ✓' };
@@ -762,7 +778,7 @@ const PatientDashboard: React.FC = () => {
                         day.setDate(day.getDate() - day.getDay() + i + 1);
                         const isToday = day.toDateString() === new Date().toDateString();
                         const dayStr = day.toDateString();
-                        const hasCompleted = rutina.some(r => r.completado && r.fecha.toDate().toDateString() === dayStr);
+                        const hasCompleted = rutina.some(r => r.completado && getFechaDate(r.fecha).toDateString() === dayStr);
                         return (
                           <div
                             key={i}
@@ -826,7 +842,7 @@ const PatientDashboard: React.FC = () => {
                 ) : (
                   <div className="grid gap-4">
                     {rutina.map(item => {
-                      const itemFecha = item.fecha.toDate();
+                      const itemFecha = getFechaDate(item.fecha);
                       const fechaFormateada = itemFecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
                       return (
                         <article
@@ -1030,7 +1046,7 @@ const PatientDashboard: React.FC = () => {
                     return true;
                   })
                   .map(item => {
-                    const itemFecha = item.fecha.toDate();
+                    const itemFecha = getFechaDate(item.fecha);
                     const fechaFormateada = itemFecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
                     return (
                       <article
@@ -1172,7 +1188,7 @@ const PatientDashboard: React.FC = () => {
                     const day = new Date();
                     day.setDate(day.getDate() - day.getDay() + i + 1);
                     const dayStr = day.toDateString();
-                    const deDia = rutina.filter(r => r.fecha.toDate().toDateString() === dayStr);
+                    const deDia = rutina.filter(r => getFechaDate(r.fecha).toDateString() === dayStr);
                     const compDia = deDia.filter(r => r.completado).length;
                     const pct = deDia.length > 0 ? Math.round((compDia / deDia.length) * 100) : (i === 2 ? 100 : i === 0 ? 80 : 0);
                     return (

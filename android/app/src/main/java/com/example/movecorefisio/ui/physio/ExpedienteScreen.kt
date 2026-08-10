@@ -231,9 +231,9 @@ fun FichaClinicaSection(viewModel: ExpedienteViewModel, patient: Usuario) {
             if (isExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FichaTextField(
-                        label = "Cédula",
+                        label = "Cédula (10 dígitos Ecuador)",
                         value = fichaFields["cedula"] ?: "",
-                        onValueChange = { viewModel.updateFichaField("cedula", it) }
+                        onValueChange = { viewModel.updateFichaField("cedula", it.filter { c -> c.isDigit() }.take(10)) }
                     )
                     FichaTextField(
                         label = "Diagnóstico",

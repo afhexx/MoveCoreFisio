@@ -215,6 +215,15 @@ class ExpedienteViewModel @Inject constructor(
     fun updateFicha() {
         val patientId = _selectedPatientId.value ?: return
         viewModelScope.launch {
+            val cedulaVal = fichaFields.value["cedula"] ?: ""
+            if (cedulaVal.isNotBlank()) {
+                val validation = com.example.movecorefisio.util.ValidationUtils.validarCedulaEcuador(cedulaVal)
+                if (!validation.isValid) {
+                    _fichaMessage.value = validation.error ?: "Cédula ecuatoriana inválida."
+                    return@launch
+                }
+            }
+
             _isUpdatingFicha.value = true
             try {
                 val fieldsToUpdate = fichaFields.value.toMutableMap<String, Any>()

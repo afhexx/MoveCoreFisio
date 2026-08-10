@@ -14,7 +14,8 @@ import {
   MapPin,
   Eye,
   Settings,
-  Info
+  Info,
+  Activity
 } from 'lucide-react';
 import { PainEntry } from '../data/painDictionary';
 import { AtlasRegion, AnatomicalStructure, AnatomyLayer } from '../data/atlasRegions';
@@ -33,16 +34,29 @@ import {
 import AnatomyOverlay from './atlas/AnatomyOverlay';
 
 const TYPE_COLORS: Record<string, string> = {
-  muscle: '#ef4444',
-  bone: '#38bdf8',
-  artery: '#f43f5e',
-  vein: '#3b82f6',
-  nerve: '#eab308',
-  ligament: '#a855f7',
-  tendon: '#f97316',
-  cartilage: '#14b8a6',
-  organ: '#ec4899',
-  fascia: '#6366f1',
+  muscle: '#e11d48',   // Carmesí / Músculo
+  bone: '#0284c7',     // Azul / Hueso
+  artery: '#dc2626',   // Rojo / Arteria
+  vein: '#2563eb',     // Azul oscuro / Vena
+  nerve: '#d97706',    // Ámbar / Nervio
+  ligament: '#9333ea', // Púrpura / Ligamento
+  tendon: '#ea580c',   // Naranja / Tendón
+  cartilage: '#0d9488',// Teal / Cartílago
+  organ: '#db2777',    // Rosado / Órgano
+  fascia: '#4f46e5',   // Índigo / Fascia
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  muscle: 'Músculo',
+  bone: 'Hueso',
+  artery: 'Arteria',
+  vein: 'Vena',
+  nerve: 'Nervio',
+  ligament: 'Ligamento',
+  tendon: 'Tendón',
+  cartilage: 'Cartílago',
+  organ: 'Órgano',
+  fascia: 'Fascia',
 };
 
 const AdminAtlasManager: React.FC = () => {
@@ -66,6 +80,9 @@ const AdminAtlasManager: React.FC = () => {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [modifiedIds, setModifiedIds] = useState<Set<string>>(new Set());
   const [savingPositions, setSavingPositions] = useState(false);
+
+  // ─── ESTADO DE SIMULACIÓN / SANDBOX PACIENTE ───────────────────────
+  const [sandboxSelectedStructure, setSandboxSelectedStructure] = useState<AnatomicalStructure | null>(null);
 
   // Estados de Modales / Formularios de Estructura Anatómica
   const [isEstructuraModalOpen, setIsEstructuraModalOpen] = useState(false);
@@ -144,6 +161,7 @@ const AdminAtlasManager: React.FC = () => {
       setLocalPositions(initialPos);
       setModifiedIds(new Set());
     }
+    setSandboxSelectedStructure(null);
   }, [selectedRegionId, regions]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
@@ -155,7 +173,6 @@ const AdminAtlasManager: React.FC = () => {
   const selectedRegion = regions.find(r => r.id === selectedRegionId) || regions[0];
 
   const handleCanvasClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    // Si estábamos arrastrando un punto, ignorar el clic de adición
     if (draggingId) return;
 
     if (!svgRef.current) return;
@@ -167,7 +184,6 @@ const AdminAtlasManager: React.FC = () => {
     const clickX = Math.round((e.clientX - CTM.e) / CTM.a);
     const clickY = Math.round((e.clientY - CTM.f) / CTM.d);
 
-    // Evitar si el clic fue sobre un círculo existente
     const target = e.target as HTMLElement;
     if (target.tagName.toLowerCase() === 'circle') return;
 
@@ -360,9 +376,7 @@ const AdminAtlasManager: React.FC = () => {
 
   // Filtros
   const currentStructures = selectedRegion?.structures || [];
-
   const visibleStructures = currentStructures.filter(s => s.layer === selectedLayer);
-
   const filteredStructures = visibleStructures.filter(s => 
     s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.description.toLowerCase().includes(searchQuery.toLowerCase())
@@ -376,110 +390,110 @@ const AdminAtlasManager: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Banner de Título */}
-      <div className="bg-gradient-to-r from-slate-900 via-cyan-950 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="space-y-6 text-slate-800">
+      {/* Header Banner - Estilo Clínico Turquesa / Verde Esmeralda */}
+      <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-lg shadow-teal-600/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-semibold border border-cyan-500/30">
-              Suite Integral del Atlas & Maniquí
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="px-3 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold tracking-wide border border-white/30">
+              MoveCore Fisio • Atlas Dinámico
             </span>
           </div>
-          <h2 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            <MapPin className="w-6 h-6 text-cyan-400" />
+          <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+            <MapPin className="w-7 h-7 text-teal-200" />
             Gestor del Muñeco Atlas & Mapeador Visual
           </h2>
-          <p className="text-sm text-slate-400 mt-1">
-            Crea y posiciona puntos anatómicos con clic y arrastre en vivo, gestiona el diccionario de lesiones y simula la experiencia del paciente.
+          <p className="text-sm text-teal-100 mt-1 max-w-3xl">
+            Edita y posiciona puntos anatómicos con clic y arrastre sobre el cuerpo humano, administra patologías clínicas y prueba la interacción en tiempo real.
           </p>
         </div>
 
         <button
           onClick={() => loadData(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-md"
+          className="flex items-center gap-2 px-4 py-2.5 bg-white text-teal-800 hover:bg-teal-50 rounded-xl text-xs font-bold shadow-md transition-all shrink-0"
         >
-          <RefreshCw className={`w-4 h-4 text-cyan-400 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-teal-600 ${loading ? 'animate-spin' : ''}`} />
           Sincronizar Firestore
         </button>
       </div>
 
-      {/* Feedback Alert */}
+      {/* Alertas de Feedback */}
       {feedback && (
         <div className={`p-4 rounded-xl border flex items-center gap-3 animate-in fade-in duration-200 ${
           feedback.type === 'success' 
-            ? 'bg-emerald-950/60 border-emerald-800/80 text-emerald-200' 
-            : 'bg-rose-950/60 border-rose-800/80 text-rose-200'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+            : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
-          {feedback.type === 'success' ? <CheckCircle className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-rose-400" />}
-          <span className="text-sm font-medium">{feedback.message}</span>
+          {feedback.type === 'success' ? <CheckCircle className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-rose-600" />}
+          <span className="text-sm font-semibold">{feedback.message}</span>
         </div>
       )}
 
-      {/* Navegación de Submódulos */}
-      <div className="flex border-b border-slate-800 gap-2 overflow-x-auto custom-scrollbar">
+      {/* Navegación de Submódulos (Pestañas Turquesa) */}
+      <div className="flex border-b border-slate-200/80 gap-2 overflow-x-auto custom-scrollbar bg-white/60 p-1 rounded-t-2xl">
         <button
           onClick={() => setActiveTab('mapeador')}
-          className={`px-5 py-3 font-semibold text-sm rounded-t-xl border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+          className={`px-5 py-3 font-bold text-sm rounded-xl transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'mapeador'
-              ? 'bg-slate-800/60 border-cyan-500 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              ? 'bg-teal-500 text-white shadow-md shadow-teal-500/25'
+              : 'text-slate-600 hover:text-teal-700 hover:bg-teal-50/60'
           }`}
         >
           <MapPin className="w-4 h-4" />
-          📍 Mapeador Visual de Puntos ({visibleStructures.length})
+          Mapeador Visual ({visibleStructures.length})
         </button>
 
         <button
           onClick={() => setActiveTab('lesiones')}
-          className={`px-5 py-3 font-semibold text-sm rounded-t-xl border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+          className={`px-5 py-3 font-bold text-sm rounded-xl transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'lesiones'
-              ? 'bg-slate-800/60 border-cyan-500 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              ? 'bg-teal-500 text-white shadow-md shadow-teal-500/25'
+              : 'text-slate-600 hover:text-teal-700 hover:bg-teal-50/60'
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          🩺 Diccionario de Lesiones ({lesiones.length})
+          Diccionario de Lesiones ({lesiones.length})
         </button>
 
         <button
           onClick={() => setActiveTab('regiones')}
-          className={`px-5 py-3 font-semibold text-sm rounded-t-xl border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+          className={`px-5 py-3 font-bold text-sm rounded-xl transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'regiones'
-              ? 'bg-slate-800/60 border-cyan-500 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              ? 'bg-teal-500 text-white shadow-md shadow-teal-500/25'
+              : 'text-slate-600 hover:text-teal-700 hover:bg-teal-50/60'
           }`}
         >
           <Settings className="w-4 h-4" />
-          🖼️ Regiones & Capas de Imagen ({regions.length})
+          Regiones & Capas ({regions.length})
         </button>
 
         <button
           onClick={() => setActiveTab('sandbox')}
-          className={`px-5 py-3 font-semibold text-sm rounded-t-xl border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+          className={`px-5 py-3 font-bold text-sm rounded-xl transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'sandbox'
-              ? 'bg-slate-800/60 border-cyan-500 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              ? 'bg-teal-500 text-white shadow-md shadow-teal-500/25'
+              : 'text-slate-600 hover:text-teal-700 hover:bg-teal-50/60'
           }`}
         >
           <Eye className="w-4 h-4" />
-          👁️ Simulación Paciente (Sandbox)
+          Simulación Paciente (Sandbox)
         </button>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────────────────────
-          SUBMÓDULO 1: MAPEADOR VISUAL DE PUNTOS (CANVAS INTERACTIVO CON CLIC Y ARRASTRE)
+          SUBMÓDULO 1: MAPEADOR VISUAL DE PUNTOS (CANVAS INTERACTIVO EN FONDO CLARO)
          ───────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'mapeador' && (
         <div className="space-y-6">
-          {/* Barra de Controles del Canvas */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg">
+          {/* Controles de Selección de Región y Capa */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400">Región:</span>
+                <span className="text-xs font-bold text-slate-600">Región Anatómica:</span>
                 <select
                   value={selectedRegionId}
                   onChange={(e) => setSelectedRegionId(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 text-cyan-300 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="bg-slate-50 border border-slate-200 text-teal-800 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500/50"
                 >
                   {regions.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -490,11 +504,11 @@ const AdminAtlasManager: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400">Capa:</span>
+                <span className="text-xs font-bold text-slate-600">Capa del Atlas:</span>
                 <select
                   value={selectedLayer}
                   onChange={(e) => setSelectedLayer(e.target.value as AnatomyLayer)}
-                  className="bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs rounded-xl px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-teal-500/50"
                 >
                   <option value="skin">Piel (skin)</option>
                   <option value="muscles">Músculos (muscles)</option>
@@ -511,7 +525,7 @@ const AdminAtlasManager: React.FC = () => {
                 <button
                   onClick={handleSavePositions}
                   disabled={savingPositions}
-                  className="px-5 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-lg shadow-cyan-950/50 transition-all animate-pulse"
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md shadow-emerald-600/30 transition-all animate-pulse"
                 >
                   {savingPositions ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   <span>Guardar Coordenadas ({modifiedIds.size} cambiados)</span>
@@ -534,37 +548,37 @@ const AdminAtlasManager: React.FC = () => {
                   });
                   setIsEstructuraModalOpen(true);
                 }}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-xl flex items-center gap-1.5 border border-slate-700"
+                className="px-4 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs rounded-xl flex items-center gap-1.5 border border-teal-200 transition-colors"
               >
-                <Plus className="w-4 h-4 text-cyan-400" />
+                <Plus className="w-4 h-4 text-teal-600" />
                 Formulario Manual
               </button>
             </div>
           </div>
 
-          {/* Guía de Uso del Canvas */}
-          <div className="bg-cyan-950/40 border border-cyan-800/50 rounded-xl p-3 flex items-center gap-3 text-xs text-cyan-200">
-            <Info className="w-5 h-5 text-cyan-400 flex-shrink-0" />
+          {/* Banner de Instrucción Mapeador */}
+          <div className="bg-teal-50/80 border border-teal-200/80 rounded-xl p-3.5 flex items-center gap-3 text-xs text-teal-900 shadow-sm">
+            <Info className="w-5 h-5 text-teal-600 flex-shrink-0" />
             <div>
-              <span className="font-bold">Instrucciones del Mapeador: </span>
-              1. Haz <span className="underline font-semibold">clic en cualquier parte de la imagen</span> para agregar un nuevo punto en esa coordenada exacta. 
-              2. <span className="underline font-semibold">Arrastra los círculos de colores</span> para reubicar puntos existentes. 
-              3. Presiona <strong>"Guardar Coordenadas"</strong> al terminar.
+              <span className="font-bold text-teal-800">¿Cómo posicionar los puntos anatómicos? </span>
+              1. Haz <span className="underline font-bold text-teal-700">clic directo sobre la imagen</span> en la ubicación del músculo/hueso para crear un nuevo punto. 
+              2. <span className="underline font-bold text-teal-700">Arrastra con el ratón los círculos de colores</span> para mover puntos existentes a su posición exacta. 
+              3. Haz clic en <strong>"Guardar Coordenadas"</strong> al finalizar.
             </div>
           </div>
 
-          {/* Grid Principal: Canvas SVG + Lista de Puntos */}
+          {/* Grid Principal: Canvas SVG Blanco + Tabla de Puntos */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* CANVAS INTERACTIVO SVG (1000x1000px) */}
-            <div className="lg:col-span-7 bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center relative overflow-hidden shadow-2xl min-h-[500px]">
-              <div className="relative w-full max-w-[550px] aspect-square rounded-xl overflow-hidden border border-slate-800 shadow-inner bg-slate-900">
+            <div className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col items-center justify-center relative overflow-hidden shadow-sm min-h-[500px]">
+              <div className="relative w-full max-w-[550px] aspect-square rounded-2xl overflow-hidden border border-slate-200 bg-[#f8faf9] shadow-inner">
                 {/* Imagen Anatómica de Fondo */}
                 <img
                   src={selectedRegion?.layers?.[selectedLayer] || '/atlas/placeholder.png'}
                   alt={selectedRegion?.name}
                   className="w-full h-full object-contain pointer-events-none select-none"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://placehold.co/800x800/1e293b/94a3b8?text=Imagen+Capas+Anatomicas';
+                    (e.target as HTMLImageElement).src = 'https://placehold.co/800x800/f1f5f9/475569?text=Imagen+Capas+Anatomicas';
                   }}
                 />
 
@@ -593,7 +607,7 @@ const AdminAtlasManager: React.FC = () => {
                     const pos = localPositions[struct.id] || struct.position || { x: 500, y: 500 };
                     const isDragging = draggingId === struct.id;
                     const isModified = modifiedIds.has(struct.id);
-                    const color = TYPE_COLORS[struct.type] || '#ef4444';
+                    const color = TYPE_COLORS[struct.type] || '#0d9488';
 
                     return (
                       <g
@@ -615,7 +629,7 @@ const AdminAtlasManager: React.FC = () => {
                           <circle
                             r="22"
                             fill="none"
-                            stroke="#38bdf8"
+                            stroke="#059669"
                             strokeWidth="3"
                             strokeDasharray="4 2"
                           />
@@ -627,17 +641,17 @@ const AdminAtlasManager: React.FC = () => {
                           fill={color}
                           stroke="#ffffff"
                           strokeWidth={isDragging ? 4 : 2.5}
-                          className="shadow-lg"
+                          className="shadow-md"
                         />
 
                         {/* Etiqueta flotante del nombre del punto */}
                         <text
                           y="-22"
                           textAnchor="middle"
-                          fill="#ffffff"
+                          fill="#0f172a"
                           fontSize="26"
                           fontWeight="bold"
-                          className="select-none font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+                          className="select-none font-sans drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
                         >
                           {struct.name}
                         </text>
@@ -647,18 +661,18 @@ const AdminAtlasManager: React.FC = () => {
                 </svg>
               </div>
 
-              <div className="mt-3 flex items-center justify-between w-full text-[11px] text-slate-500 px-2">
-                <span>Canvas viewBox: 1000x1000px</span>
-                <span>{visibleStructures.length} puntos en capa "{selectedLayer}"</span>
+              <div className="mt-3 flex items-center justify-between w-full text-xs text-slate-500 px-2 font-medium">
+                <span>Lienzo viewBox: 1000x1000px</span>
+                <span className="font-semibold text-teal-700">{visibleStructures.length} puntos en capa "{selectedLayer}"</span>
               </div>
             </div>
 
             {/* TABLA / LISTA DE PUNTOS DE LA REGIÓN */}
-            <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xl">
-              <div className="p-4 bg-slate-800/50 border-b border-slate-800 flex items-center justify-between">
-                <h3 className="font-bold text-slate-200 text-sm flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-cyan-400" />
-                  Puntos en {selectedRegion.name}
+            <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl flex flex-col overflow-hidden shadow-sm">
+              <div className="p-4 bg-teal-50/50 border-b border-slate-200/80 flex items-center justify-between">
+                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-teal-600" />
+                  Estructuras de {selectedRegion?.name || ''}
                 </h3>
                 <div className="relative w-40">
                   <input
@@ -666,12 +680,12 @@ const AdminAtlasManager: React.FC = () => {
                     placeholder="Filtrar..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-xs focus:outline-none"
+                    className="w-full px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-800/80 overflow-y-auto max-h-[500px] custom-scrollbar flex-1">
+              <div className="divide-y divide-slate-100 overflow-y-auto max-h-[500px] custom-scrollbar flex-1">
                 {filteredStructures.length === 0 ? (
                   <div className="p-8 text-center text-slate-500 text-xs">
                     Haz clic sobre la imagen del canvas para agregar el primer punto en esta capa.
@@ -682,33 +696,33 @@ const AdminAtlasManager: React.FC = () => {
                     const isModified = modifiedIds.has(struct.id);
 
                     return (
-                      <div key={struct.id} className="p-3.5 hover:bg-slate-800/40 transition-colors flex items-start justify-between gap-3">
+                      <div key={struct.id} className="p-3.5 hover:bg-teal-50/30 transition-colors flex items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-100 text-xs">{struct.name}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-cyan-300 border border-slate-700">
+                            <span className="font-bold text-slate-800 text-xs">{struct.name}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-teal-50 text-[10px] font-mono text-teal-700 border border-teal-200/60 font-semibold">
                               x:{pos.x}, y:{pos.y}
                             </span>
                             {isModified && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">
-                                Modificado
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">
+                                Editado
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-400 line-clamp-1">{struct.description}</p>
+                          <p className="text-[11px] text-slate-500 line-clamp-1">{struct.description}</p>
                         </div>
 
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleOpenEditStructureModal(struct)}
-                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400"
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-teal-100 text-teal-700 transition-colors"
                             title="Editar punto"
                           >
                             <Edit className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteStructure(struct.id, struct.name)}
-                            className="p-1 rounded bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400"
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition-colors"
                             title="Eliminar punto"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -738,14 +752,14 @@ const AdminAtlasManager: React.FC = () => {
                   placeholder="Buscar patología o síntoma..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-xl text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50"
                 />
               </div>
 
               <select
                 value={filterZona}
                 onChange={(e) => setFilterZona(e.target.value)}
-                className="bg-slate-900 border border-slate-800 text-slate-300 text-sm rounded-xl px-3 py-2 capitalize"
+                className="bg-white border border-slate-200 text-slate-700 text-sm rounded-xl px-3 py-2 capitalize font-medium"
               >
                 <option value="todas">Todas las zonas</option>
                 <option value="cabeza">Cabeza</option>
@@ -761,7 +775,7 @@ const AdminAtlasManager: React.FC = () => {
 
             <button
               onClick={handleOpenNewLesionModal}
-              className="w-full sm:w-auto px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg"
+              className="w-full sm:w-auto px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-teal-600/20"
             >
               <Plus className="w-4 h-4" />
               Nueva Lesión / Tarjeta
@@ -770,30 +784,35 @@ const AdminAtlasManager: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredLesiones.map((lesion) => (
-              <div key={lesion.id} className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-md">
+              <div key={lesion.id} className="bg-white border border-slate-200/80 rounded-2xl p-4.5 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-2xl">{lesion.emoji || '🩹'}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      lesion.severidad === 'alta' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
-                    }`}>
-                      {lesion.severidad}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        lesion.severidad === 'alta' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}>
+                        {lesion.severidad}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold capitalize border border-slate-200">
+                        {lesion.zona}
+                      </span>
+                    </div>
                   </div>
-                  <h3 className="font-bold text-slate-100 text-base mb-1">{lesion.titulo}</h3>
-                  <p className="text-xs text-slate-400 line-clamp-2 italic mb-2">"{lesion.sintoma}"</p>
+                  <h3 className="font-bold text-slate-800 text-base mb-1">{lesion.titulo}</h3>
+                  <p className="text-xs text-slate-500 line-clamp-2 italic mb-3">"{lesion.sintoma}"</p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">
+                <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                   <button
                     onClick={() => handleOpenEditLesionModal(lesion)}
-                    className="p-1.5 rounded-lg bg-slate-800 text-cyan-400 text-xs font-semibold flex items-center gap-1"
+                    className="p-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 text-teal-700 text-xs font-semibold flex items-center gap-1 transition-colors"
                   >
                     <Edit className="w-3.5 h-3.5" /> Editar
                   </button>
                   <button
                     onClick={() => handleDeleteLesion(lesion.id, lesion.titulo)}
-                    className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-400 text-xs"
+                    className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 text-xs transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -810,12 +829,12 @@ const AdminAtlasManager: React.FC = () => {
       {activeTab === 'regiones' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {regions.map((region) => (
-            <div key={region.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-lg">
+            <div key={region.id} className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{region.icon}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-3xl">{region.icon}</span>
                   <div>
-                    <h3 className="font-bold text-slate-100 text-base">{region.name}</h3>
+                    <h3 className="font-bold text-slate-800 text-base">{region.name}</h3>
                     <span className="text-xs text-slate-400 italic">{region.nameEn}</span>
                   </div>
                 </div>
@@ -824,15 +843,15 @@ const AdminAtlasManager: React.FC = () => {
                     setEditingRegion(region);
                     setRegionForm({ ...region });
                   }}
-                  className="p-1.5 rounded-lg bg-slate-800 text-cyan-400 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1"
+                  className="p-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold flex items-center gap-1 border border-teal-200/60"
                 >
                   <Edit className="w-3.5 h-3.5" /> Configurar
                 </button>
               </div>
 
-              <div className="space-y-1 text-xs text-slate-400">
-                <p><span className="font-semibold text-slate-300">Estructuras:</span> {region.structures?.length || 0}</p>
-                <p><span className="font-semibold text-slate-300">Lesiones vinculadas:</span> {region.injuries?.length || 0}</p>
+              <div className="space-y-1 text-xs text-slate-600 font-medium">
+                <p><span className="font-bold text-slate-800">Estructuras registradas:</span> {region.structures?.length || 0}</p>
+                <p><span className="font-bold text-slate-800">Lesiones catalogadas:</span> {region.injuries?.length || 0}</p>
               </div>
             </div>
           ))}
@@ -840,105 +859,209 @@ const AdminAtlasManager: React.FC = () => {
       )}
 
       {/* ─────────────────────────────────────────────────────────────────────────────
-          SUBMÓDULO 4: SIMULACIÓN PACIENTE (SANDBOX INTERACTIVO)
+          SUBMÓDULO 4: SIMULACIÓN PACIENTE (SANDBOX INTERACTIVO CON VIÑETITA / POPUP)
          ───────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'sandbox' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div>
-              <h3 className="font-bold text-slate-100 text-lg flex items-center gap-2">
-                <Eye className="w-5 h-5 text-cyan-400" />
-                Simulador del Muñeco Atlas Paciente
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Prueba cómo ven e interactúan los pacientes con el atlas en tiempo real.
-              </p>
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
+              <div>
+                <h3 className="font-extrabold text-slate-800 text-lg flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-teal-600" />
+                  Simulador del Muñeco Atlas Paciente
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Haz clic sobre cualquier punto de la imagen para abrir la viñeta informativa y verificar la experiencia del paciente.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-600">Región Anatómica:</span>
+                  <select
+                    value={selectedRegionId}
+                    onChange={(e) => setSelectedRegionId(e.target.value)}
+                    className="bg-teal-50 border border-teal-200 text-teal-800 font-bold text-xs rounded-xl px-3 py-2 focus:outline-none"
+                  >
+                    {regions.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.icon} {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-600">Capa del Atlas:</span>
+                  <select
+                    value={selectedLayer}
+                    onChange={(e) => setSelectedLayer(e.target.value as AnatomyLayer)}
+                    className="bg-slate-100 border border-slate-200 text-slate-800 font-bold text-xs rounded-xl px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="skin">Piel (skin)</option>
+                    <option value="muscles">Músculos (muscles)</option>
+                    <option value="vessels">Vasos (vessels)</option>
+                    <option value="nerves">Nervios (nerves)</option>
+                    <option value="bones">Huesos (bones)</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-400">Región:</span>
-              <select
-                value={selectedRegionId}
-                onChange={(e) => setSelectedRegionId(e.target.value)}
-                className="bg-slate-800 border border-slate-700 text-cyan-300 font-bold text-xs rounded-xl px-3 py-1.5"
-              >
-                {regions.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.icon} {r.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* MANIQUÍ ANATÓMICO CON OVERLAY */}
+              <div className="lg:col-span-7 bg-[#f8faf9] border border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center relative overflow-hidden shadow-inner min-h-[450px]">
+                <div className="relative w-full max-w-[500px] aspect-square rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-md">
+                  <img
+                    src={selectedRegion?.layers?.[selectedLayer] || '/atlas/placeholder.png'}
+                    alt={selectedRegion?.name}
+                    className="w-full h-full object-contain"
+                  />
+                  <AnatomyOverlay
+                    structures={selectedRegion?.structures || []}
+                    activeLayer={selectedLayer}
+                    selectedStructureId={sandboxSelectedStructure?.id}
+                    onStructureSelect={(struct) => setSandboxSelectedStructure(struct as AnatomicalStructure | null)}
+                    disablePopover
+                  />
+                </div>
+              </div>
 
-          <div className="relative w-full max-w-2xl mx-auto aspect-square rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
-            <img
-              src={selectedRegion?.layers?.[selectedLayer] || '/atlas/placeholder.png'}
-              alt={selectedRegion?.name}
-              className="w-full h-full object-contain"
-            />
-            <AnatomyOverlay
-              structures={selectedRegion?.structures || []}
-              activeLayer={selectedLayer}
-            />
+              {/* VIÑETITA / TARJETA DE DETALLE CLÍNICO (CARGADA AL HACER CLIC EN UN MÚSCULO/PUNTO) */}
+              <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-md flex flex-col justify-between min-h-[450px]">
+                {sandboxSelectedStructure ? (
+                  <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+                      <div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold uppercase tracking-wider">
+                          {TYPE_LABELS[sandboxSelectedStructure.type] || sandboxSelectedStructure.type}
+                        </span>
+                        <h4 className="font-extrabold text-slate-800 text-lg mt-1">
+                          {sandboxSelectedStructure.name}
+                        </h4>
+                        <span className="text-xs text-slate-400 italic">
+                          ({sandboxSelectedStructure.nameEn})
+                        </span>
+                      </div>
+                      <span className="px-2 py-1 bg-slate-100 text-slate-700 text-xs font-mono rounded-lg border border-slate-200 font-bold">
+                        x: {sandboxSelectedStructure.position.x}, y: {sandboxSelectedStructure.position.y}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 text-xs text-slate-600">
+                      <div>
+                        <span className="font-bold text-slate-800 block mb-0.5">Descripción Anatómica:</span>
+                        <p className="bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed text-slate-700">
+                          {sandboxSelectedStructure.description}
+                        </p>
+                      </div>
+
+                      {sandboxSelectedStructure.function && (
+                        <div>
+                          <span className="font-bold text-slate-800 block mb-0.5">Función Principal:</span>
+                          <p className="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-100 text-emerald-900 font-medium">
+                            {sandboxSelectedStructure.function}
+                          </p>
+                        </div>
+                      )}
+
+                      {sandboxSelectedStructure.relatedInjuries && sandboxSelectedStructure.relatedInjuries.length > 0 && (
+                        <div>
+                          <span className="font-bold text-slate-800 block mb-1">Patologías / Lesiones Relacionadas:</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sandboxSelectedStructure.relatedInjuries.map((inj, idx) => (
+                              <span key={idx} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200 flex items-center gap-1">
+                                <span>🤕</span> {inj}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Botón directo para saltar al Mapeador y editar las coordenadas de este punto */}
+                    <div className="pt-3 border-t border-slate-100">
+                      <button
+                        onClick={() => {
+                          handleOpenEditStructureModal(sandboxSelectedStructure);
+                          setActiveTab('mapeador');
+                        }}
+                        className="w-full py-2 bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 transition-all"
+                      >
+                        <Edit className="w-4 h-4" />
+                        <span>Editar o Reubicar este Punto en el Mapeador</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center my-auto">
+                    <Activity className="w-12 h-12 text-teal-400 mx-auto mb-3 opacity-60 animate-bounce" />
+                    <h4 className="font-bold text-slate-700 text-sm">Selecciona un punto en el maniquí</h4>
+                    <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                      Haz clic sobre cualquier círculo azul en la imagen del cuerpo para abrir la viñeta informativa de la estructura.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* ─────────────────────────────────────────────────────────────────────────────
-          MODAL: NUEVA / EDITAR ESTRUCTURA ANATÓMICA (PRE-LLENADO DE X,Y)
+          MODAL: NUEVA / EDITAR ESTRUCTURA ANATÓMICA
          ───────────────────────────────────────────────────────────────────────────── */}
       {isEstructuraModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-teal-600 text-white flex items-center justify-between">
+              <h3 className="font-bold text-white text-base flex items-center gap-2">
+                <MapPin className="w-5 h-5" />
                 {editingStructure ? 'Editar Punto Anatómico' : 'Nuevo Punto Anatómico en el Atlas'}
               </h3>
-              <button onClick={() => setIsEstructuraModalOpen(false)} className="text-slate-400 hover:text-slate-200">
+              <button onClick={() => setIsEstructuraModalOpen(false)} className="text-teal-100 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveStructure} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
-              <div className="p-3 bg-cyan-950/40 border border-cyan-800/50 rounded-xl flex items-center justify-between text-xs text-cyan-300">
+              <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between text-xs text-teal-900 font-semibold">
                 <span>Coordenadas del Canvas:</span>
-                <span className="font-mono font-bold">X: {structureForm.position?.x}, Y: {structureForm.position?.y}</span>
+                <span className="font-mono font-bold text-teal-700">X: {structureForm.position?.x}, Y: {structureForm.position?.y}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nombre en Español *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre en Español *</label>
                   <input
                     type="text"
                     required
                     value={structureForm.name}
                     onChange={(e) => setStructureForm({ ...structureForm, name: e.target.value })}
                     placeholder="Ej. Músculo Trapecio"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nombre en Inglés</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre en Inglés</label>
                   <input
                     type="text"
                     value={structureForm.nameEn}
                     onChange={(e) => setStructureForm({ ...structureForm, nameEn: e.target.value })}
                     placeholder="Ej. Trapezius"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Capa (Layer)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Capa (Layer)</label>
                   <select
                     value={structureForm.layer}
                     onChange={(e) => setStructureForm({ ...structureForm, layer: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm uppercase"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm uppercase font-medium"
                   >
                     <option value="skin">Piel (skin)</option>
                     <option value="muscles">Músculos (muscles)</option>
@@ -949,11 +1072,11 @@ const AdminAtlasManager: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Tipo de Estructura</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Estructura</label>
                   <select
                     value={structureForm.type}
                     onChange={(e) => setStructureForm({ ...structureForm, type: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm capitalize"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm capitalize font-medium"
                   >
                     <option value="muscle">Músculo</option>
                     <option value="bone">Hueso</option>
@@ -967,39 +1090,39 @@ const AdminAtlasManager: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Descripción Anatómica *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Descripción Anatómica *</label>
                 <textarea
                   required
                   rows={2}
                   value={structureForm.description}
                   onChange={(e) => setStructureForm({ ...structureForm, description: e.target.value })}
                   placeholder="Músculo superficial de la región dorsal..."
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Función Principal</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Función Principal</label>
                 <input
                   type="text"
                   value={structureForm.function || ''}
                   onChange={(e) => setStructureForm({ ...structureForm, function: e.target.value })}
                   placeholder="Ej. Elevación y rotación de la escápula"
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
 
-              <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setIsEstructuraModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-teal-600/20"
                 >
                   <Save className="w-4 h-4" />
                   Guardar en Firestore
@@ -1014,14 +1137,14 @@ const AdminAtlasManager: React.FC = () => {
           MODAL: NUEVA / EDITAR LESIÓN
          ───────────────────────────────────────────────────────────────────────────── */}
       {isLesionModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-teal-600 text-white flex items-center justify-between">
+              <h3 className="font-bold text-white text-base flex items-center gap-2">
+                <BookOpen className="w-5 h-5" />
                 {editingLesion ? 'Editar Lesión Clínica' : 'Nueva Lesión en el Diccionario'}
               </h3>
-              <button onClick={() => setIsLesionModalOpen(false)} className="text-slate-400 hover:text-slate-200">
+              <button onClick={() => setIsLesionModalOpen(false)} className="text-teal-100 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1029,22 +1152,22 @@ const AdminAtlasManager: React.FC = () => {
             <form onSubmit={handleSaveLesion} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Título de la Lesión *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Título de la Lesión *</label>
                   <input
                     type="text"
                     required
                     value={lesionForm.titulo}
                     onChange={(e) => setLesionForm({ ...lesionForm, titulo: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Zona Corporal *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Zona Corporal *</label>
                   <select
                     value={lesionForm.zona}
                     onChange={(e) => setLesionForm({ ...lesionForm, zona: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm capitalize"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm capitalize font-medium"
                   >
                     <option value="cabeza">Cabeza</option>
                     <option value="cuello">Cuello</option>
@@ -1059,27 +1182,27 @@ const AdminAtlasManager: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Síntoma Descriptivo *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Síntoma Descriptivo *</label>
                 <textarea
                   required
                   rows={2}
                   value={lesionForm.sintoma}
                   onChange={(e) => setLesionForm({ ...lesionForm, sintoma: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
 
-              <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setIsLesionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold"
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20"
                 >
                   Guardar Lesión
                 </button>
@@ -1093,14 +1216,14 @@ const AdminAtlasManager: React.FC = () => {
           MODAL: CONFIGURACIÓN DE REGIÓN Y CAPAS DE IMÁGENES
          ───────────────────────────────────────────────────────────────────────────── */}
       {editingRegion && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-                <Settings className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-teal-600 text-white flex items-center justify-between">
+              <h3 className="font-bold text-white text-base flex items-center gap-2">
+                <Settings className="w-5 h-5" />
                 Configurar Capas de la Región: {editingRegion.name}
               </h3>
-              <button onClick={() => setEditingRegion(null)} className="text-slate-400 hover:text-slate-200">
+              <button onClick={() => setEditingRegion(null)} className="text-teal-100 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1108,32 +1231,32 @@ const AdminAtlasManager: React.FC = () => {
             <form onSubmit={handleSaveRegionConfig} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nombre en Español *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre en Español *</label>
                   <input
                     type="text"
                     required
                     value={regionForm.name || ''}
                     onChange={(e) => setRegionForm({ ...regionForm, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Icono Emoji</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Icono Emoji</label>
                   <input
                     type="text"
                     value={regionForm.icon || ''}
                     onChange={(e) => setRegionForm({ ...regionForm, icon: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm text-center"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm text-center font-bold"
                   />
                 </div>
               </div>
 
               <div className="space-y-3">
-                <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">URLs de Imágenes por Capa:</h4>
+                <h4 className="text-xs font-bold text-teal-700 uppercase tracking-wider">URLs de Imágenes por Capa:</h4>
                 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Capa Músculos (muscles)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Músculos (muscles)</label>
                   <input
                     type="text"
                     value={regionForm.layers?.muscles || ''}
@@ -1142,12 +1265,12 @@ const AdminAtlasManager: React.FC = () => {
                       layers: { ...regionForm.layers, muscles: e.target.value } as any
                     })}
                     placeholder="/atlas/dorsal/front-muscles.png"
-                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-xs font-mono"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Capa Huesos (bones)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Huesos (bones)</label>
                   <input
                     type="text"
                     value={regionForm.layers?.bones || ''}
@@ -1156,12 +1279,12 @@ const AdminAtlasManager: React.FC = () => {
                       layers: { ...regionForm.layers, bones: e.target.value } as any
                     })}
                     placeholder="/atlas/dorsal/front-bones.png"
-                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-xs font-mono"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Capa Nervios (nerves)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Nervios (nerves)</label>
                   <input
                     type="text"
                     value={regionForm.layers?.nerves || ''}
@@ -1170,12 +1293,12 @@ const AdminAtlasManager: React.FC = () => {
                       layers: { ...regionForm.layers, nerves: e.target.value } as any
                     })}
                     placeholder="/atlas/dorsal/front-nerves.png"
-                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-xs font-mono"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Capa Vasos Sanguíneos (vessels)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Vasos Sanguíneos (vessels)</label>
                   <input
                     type="text"
                     value={regionForm.layers?.vessels || ''}
@@ -1184,22 +1307,22 @@ const AdminAtlasManager: React.FC = () => {
                       layers: { ...regionForm.layers, vessels: e.target.value } as any
                     })}
                     placeholder="/atlas/dorsal/front-vessels.png"
-                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-xs font-mono"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
                   />
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setEditingRegion(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20 flex items-center gap-1.5"
                 >
                   <Save className="w-4 h-4" />
                   Guardar Configuración

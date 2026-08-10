@@ -47,6 +47,7 @@ interface AnatomyOverlayProps {
   activeLayer: AnatomyLayer;
   onStructureSelect?: (structure: OverlayStructure | null) => void;
   selectedStructureId?: string | null;
+  disablePopover?: boolean;
 }
 
 /* ─── Colores por tipo de estructura ─────────────────────── */
@@ -83,6 +84,7 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
   activeLayer,
   onStructureSelect,
   selectedStructureId,
+  disablePopover = false,
 }) => {
   const visibleStructures = structures.filter(s => s.layer === activeLayer);
   const selectedStructure = visibleStructures.find(s => s.id === selectedStructureId) || null;
@@ -284,7 +286,7 @@ const AnatomyOverlay: React.FC<AnatomyOverlayProps> = ({
       </svg>
 
       {/* Popover inteligente */}
-      {selectedStructure && referenceEl && (
+      {selectedStructure && referenceEl && !disablePopover && (
         <FloatingPortal>
           <div
             ref={refs.setFloating}

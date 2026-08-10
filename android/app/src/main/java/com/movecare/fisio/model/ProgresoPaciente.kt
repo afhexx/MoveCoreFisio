@@ -3,15 +3,16 @@ package com.movecare.fisio.model
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 
 /**
  * Clase de datos que registra la realización de una sesión de ejercicio por un paciente.
  * Colección Firestore: `/progreso_pacientes`
  */
+@IgnoreExtraProperties
 data class ProgresoPaciente(
     /** ID autogenerado del documento de progreso */
-    @DocumentId
     val id: String = "",
 
     /** Referencia directa al documento del paciente en la colección `/usuarios` */
@@ -31,5 +32,15 @@ data class ProgresoPaciente(
     val completado: Boolean = false,
 
     /** Observaciones descritas por el paciente o su fisioterapeuta */
-    val observaciones: String = ""
+    val observaciones: String = "",
+
+    val series: Int = 0,
+    
+    val repeticiones: Int = 0,
+    
+    @get:PropertyName("descanso_segundos")
+    @field:PropertyName("descanso_segundos")
+    val descansoSegundos: Int = 0,
+    
+    val indicaciones: String = ""
 )

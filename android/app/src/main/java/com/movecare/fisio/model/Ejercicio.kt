@@ -1,15 +1,18 @@
 package com.movecare.fisio.model
 
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 
 /**
  * Clase de datos que representa un ejercicio clínico de rehabilitación.
  * Colección Firestore: `/ejercicios`
  */
+@IgnoreExtraProperties
 data class Ejercicio(
     /** Identificador único del ejercicio o slug */
-    @DocumentId
+    @get:PropertyName("id")
+    @field:PropertyName("id")
     val id: String = "",
 
     val titulo: String = "",
@@ -32,5 +35,11 @@ data class Ejercicio(
     /** URL de Cloud Storage que contiene el video instructivo */
     @get:PropertyName("multimedia_url")
     @field:PropertyName("multimedia_url")
-    val multimediaUrl: String = ""
+    val multimediaUrl: String = "",
+
+    /** Si el ejercicio está destacado en la vitrina pública */
+    @get:PropertyName("es_featured")
+    @field:PropertyName("es_featured")
+    val esFeatured: Boolean = false
 )
+

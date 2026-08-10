@@ -2,15 +2,16 @@ package com.movecare.fisio.model
 
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 
 /**
  * Clase de datos que representa un perfil de usuario en Android con Ficha Clínica.
  * Colección Firestore: `/usuarios`
  */
+@IgnoreExtraProperties
 data class Usuario(
     /** ID del documento, mapea al UID generado por Firebase Auth */
-    @DocumentId
     val id: String = "",
 
     val nombre: String = "",
@@ -57,5 +58,9 @@ data class Usuario(
 
     @get:PropertyName("fecha_aceptacion")
     @field:PropertyName("fecha_aceptacion")
-    val fechaAceptacion: Timestamp? = null
+    val fechaAceptacion: Timestamp? = null,
+
+    @get:PropertyName("racha_ejercicios")
+    @field:PropertyName("racha_ejercicios")
+    val rachaEjercicios: Int = 0
 )

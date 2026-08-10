@@ -145,5 +145,47 @@ service cloud.firestore {
       
       allow delete: if isAuthenticated() && isUserRole('admin');
     }
+
+    // Reglas para la colección 'notificaciones'
+    match /notificaciones/{notificacionId} {
+      // El destinatario puede leer sus notificaciones. Fisios y admins también.
+      allow read: if isAuthenticated() && (
+        resource.data.usuario_id == request.auth.uid ||
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+      
+      // Cualquier usuario autenticado (paciente, fisio o admin) puede crear notificaciones
+      allow create: if isAuthenticated();
+      
+      // El dueño o fisio/admin puede actualizar (marcar como leída) o eliminar
+      allow update: if isAuthenticated() && (
+        resource.data.usuario_id == request.auth.uid ||
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+    }
+
+    // Reglas para el Atlas Kinesiológico Dinámico y Diccionario de Lesiones
+    match /atlas_regiones/{regionId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+    }
+
+    match /diccionario_lesiones/{lesionId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
+    }
   }
 }

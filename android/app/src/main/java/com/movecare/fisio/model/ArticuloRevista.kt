@@ -36,5 +36,5 @@ data class ArticuloRevista(
     val pdfNombre: String = "",
     
     @get:PropertyName("pdf_size") @field:PropertyName("pdf_size")
-    val pdfSize: Long = 0
+    val pdfSize: String = ""
 )

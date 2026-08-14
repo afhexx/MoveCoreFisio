@@ -11,8 +11,6 @@ import com.google.firebase.firestore.PropertyName
 @IgnoreExtraProperties
 data class Ejercicio(
     /** Identificador único del ejercicio o slug */
-    @get:PropertyName("id")
-    @field:PropertyName("id")
     val id: String = "",
 
     val titulo: String = "",
@@ -37,9 +35,8 @@ data class Ejercicio(
     @field:PropertyName("multimedia_url")
     val multimediaUrl: String = "",
 
-    /** Si el ejercicio está destacado en la vitrina pública */
-    @get:PropertyName("es_featured")
-    @field:PropertyName("es_featured")
+    /** Si el ejercicio está destacado en la vitrina pública (coincide con esFeatured en Web) */
+    @get:PropertyName("esFeatured")
+    @field:PropertyName("esFeatured")
     val esFeatured: Boolean = false
 )
-

@@ -104,6 +104,13 @@ object ValidationUtils {
             return ValidationResult(false, "Ingresa al menos un nombre y un apellido (mínimo 2 palabras).")
         }
 
+        // Detectar palabras consecutivas repetidas (ej: Juan Juan)
+        for (i in 0 until palabras.size - 1) {
+            if (palabras[i].equals(palabras[i+1], ignoreCase = true)) {
+                return ValidationResult(false, "No repitas el mismo nombre o apellido consecutivamente.")
+            }
+        }
+
         return ValidationResult(true, formatted = trimmed)
     }
 

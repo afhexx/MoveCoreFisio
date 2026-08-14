@@ -13,16 +13,22 @@ import javax.inject.Singleton
 class ArticleRepository @Inject constructor(
     private val db: FirebaseFirestore
 ) {
+    private val collectionName = "articulos_revista"
+
     fun getAllArticles(): Flow<List<ArticuloRevista>> = callbackFlow {
-        val listener = db.collection("articulos")
+        val listener = db.collection(collectionName)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val articles = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(ArticuloRevista::class.java)?.let {
-                        if (it.id.isBlank()) it.copy(id = doc.id) else it
+                    try {
+                        doc.toObject(ArticuloRevista::class.java)?.let {
+                            if (it.id.isBlank()) it.copy(id = doc.id) else it
+                        }
+                    } catch (e: Exception) {
+                        null
                     }
                 } ?: emptyList()
                 trySend(articles)
@@ -31,7 +37,7 @@ class ArticleRepository @Inject constructor(
     }
 
     fun getArticlesByCategory(category: String): Flow<List<ArticuloRevista>> = callbackFlow {
-        val listener = db.collection("articulos")
+        val listener = db.collection(collectionName)
             .whereEqualTo("categoria", category)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
@@ -39,8 +45,12 @@ class ArticleRepository @Inject constructor(
                     return@addSnapshotListener
                 }
                 val articles = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(ArticuloRevista::class.java)?.let {
-                        if (it.id.isBlank()) it.copy(id = doc.id) else it
+                    try {
+                        doc.toObject(ArticuloRevista::class.java)?.let {
+                            if (it.id.isBlank()) it.copy(id = doc.id) else it
+                        }
+                    } catch (e: Exception) {
+                        null
                     }
                 } ?: emptyList()
                 trySend(articles)
@@ -49,16 +59,16 @@ class ArticleRepository @Inject constructor(
     }
 
     suspend fun addArticle(article: ArticuloRevista): String {
-        val ref = db.collection("articulos").document()
+        val ref = db.collection(collectionName).document()
         ref.set(article).await()
         return ref.id
     }
 
     suspend fun updateArticle(id: String, fields: Map<String, Any>) {
-        db.collection("articulos").document(id).update(fields).await()
+        db.collection(collectionName).document(id).update(fields).await()
     }
 
     suspend fun deleteArticle(id: String) {
-        db.collection("articulos").document(id).delete().await()
+        db.collection(collectionName).document(id).delete().await()
     }
 }

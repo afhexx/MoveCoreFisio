@@ -14,18 +14,51 @@ import javax.inject.Singleton
 class PainReportRepository @Inject constructor(
     private val db: FirebaseFirestore
 ) {
+    private fun mapDocumentToReport(doc: com.google.firebase.firestore.DocumentSnapshot): RegistroDolorDiario? {
+        return try {
+            val data = doc.data ?: return null
+            
+            // Extract usuario_id as String UID (handling string or DocumentReference)
+            val usuarioIdRaw = data["usuario_id"]
+            val userIdStr = when (usuarioIdRaw) {
+                is String -> usuarioIdRaw
+                is com.google.firebase.firestore.DocumentReference -> usuarioIdRaw.id
+                else -> ""
+            }
+
+            // Extract zona (handling 'zona' or legacy 'zona_dolor')
+            val zonaStr = (data["zona"] as? String) ?: (data["zona_dolor"] as? String) ?: ""
+
+            // Extract nivel (handling 'nivel' or legacy 'nivel_dolor')
+            val nivelInt = (data["nivel"] as? Long)?.toInt() 
+                ?: (data["nivel_dolor"] as? Long)?.toInt() 
+                ?: 0
+
+            RegistroDolorDiario(
+                id = doc.id,
+                usuarioId = userIdStr,
+                fecha = data["fecha"] as? com.google.firebase.Timestamp ?: com.google.firebase.Timestamp.now(),
+                fechaStr = data["fecha_str"] as? String ?: "",
+                zona = zonaStr,
+                nivel = nivelInt,
+                revisado = data["revisado"] as? Boolean ?: false
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun getReportsByUser(userId: String): Flow<List<RegistroDolorDiario>> = callbackFlow {
-        val listener = db.collection("registro_dolor")
-            .whereEqualTo("usuario_id", userId)
+        val userRef = db.collection("usuarios").document(userId)
+        val listener = db.collection("registros_dolor_diario")
+            .whereIn("usuario_id", listOf(userId, userRef)) // Support both string UID and DocumentRef
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(RegistroDolorDiario::class.java)?.let {
-                        if (it.id.isBlank()) it.copy(id = doc.id) else it
-                    }
+                    mapDocumentToReport(doc)
                 } ?: emptyList()
                 trySend(reports)
             }
@@ -33,6 +66,7 @@ class PainReportRepository @Inject constructor(
     }
 
     fun getTodayReports(userId: String): Flow<List<RegistroDolorDiario>> = callbackFlow {
+        val userRef = db.collection("usuarios").document(userId)
         val startOfDay = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -47,8 +81,8 @@ class PainReportRepository @Inject constructor(
             set(Calendar.MILLISECOND, 999)
         }.time
 
-        val listener = db.collection("registro_dolor")
-            .whereEqualTo("usuario_id", userId)
+        val listener = db.collection("registros_dolor_diario")
+            .whereIn("usuario_id", listOf(userId, userRef))
             .whereGreaterThanOrEqualTo("fecha", startOfDay)
             .whereLessThanOrEqualTo("fecha", endOfDay)
             .addSnapshotListener { snapshot, error ->
@@ -57,9 +91,7 @@ class PainReportRepository @Inject constructor(
                     return@addSnapshotListener
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(RegistroDolorDiario::class.java)?.let {
-                        if (it.id.isBlank()) it.copy(id = doc.id) else it
-                    }
+                    mapDocumentToReport(doc)
                 } ?: emptyList()
                 trySend(reports)
             }
@@ -67,17 +99,29 @@ class PainReportRepository @Inject constructor(
     }
 
     fun getAllPendingReports(): Flow<List<RegistroDolorDiario>> = callbackFlow {
-        val listener = db.collection("registro_dolor")
-            .whereEqualTo("revisado", false)
+        val listener = db.collection("registros_dolor_diario")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(RegistroDolorDiario::class.java)?.let {
-                        if (it.id.isBlank()) it.copy(id = doc.id) else it
-                    }
+                    mapDocumentToReport(doc)
+                }?.filter { !it.revisado } ?: emptyList()
+                trySend(reports)
+            }
+        awaitClose { listener.remove() }
+    }
+
+    fun getAllReports(): Flow<List<RegistroDolorDiario>> = callbackFlow {
+        val listener = db.collection("registros_dolor_diario")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val reports = snapshot?.documents?.mapNotNull { doc ->
+                    mapDocumentToReport(doc)
                 } ?: emptyList()
                 trySend(reports)
             }
@@ -85,13 +129,13 @@ class PainReportRepository @Inject constructor(
     }
 
     suspend fun addReport(report: RegistroDolorDiario): String {
-        val ref = db.collection("registro_dolor").document()
+        val ref = db.collection("registros_dolor_diario").document()
         ref.set(report).await()
         return ref.id
     }
 
     suspend fun markReviewed(reportId: String, reviewed: Boolean) {
-        db.collection("registro_dolor").document(reportId)
+        db.collection("registros_dolor_diario").document(reportId)
             .update("revisado", reviewed).await()
     }
 }

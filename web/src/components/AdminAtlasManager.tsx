@@ -15,7 +15,11 @@ import {
   Eye,
   Settings,
   Info,
-  Activity
+  Activity,
+  Upload,
+  Image as ImageIcon,
+  Loader2,
+  FolderOpen
 } from 'lucide-react';
 import { PainEntry } from '../data/painDictionary';
 import { AtlasRegion, AnatomicalStructure, AnatomyLayer } from '../data/atlasRegions';
@@ -58,6 +62,14 @@ const TYPE_LABELS: Record<string, string> = {
   organ: 'Órgano',
   fascia: 'Fascia',
 };
+
+const ATLAS_LAYERS_CONFIG: Array<{ key: AnatomyLayer; label: string; icon: string; description: string }> = [
+  { key: 'skin', label: 'Capa Piel (skin)', icon: '👤', description: 'Vista externa cutánea del cuerpo o región' },
+  { key: 'muscles', label: 'Capa Músculos (muscles)', icon: '💪', description: 'Planos musculares superficiales y profundos' },
+  { key: 'bones', label: 'Capa Huesos (bones)', icon: '🦴', description: 'Estructura ósea, articulaciones y cartílagos' },
+  { key: 'nerves', label: 'Capa Nervios (nerves)', icon: '⚡', description: 'Inervación, ramas nerviosas y plexos' },
+  { key: 'vessels', label: 'Capa Vasos Sanguíneos (vessels)', icon: '🩸', description: 'Sistema vascular: arterias y venas' },
+];
 
 const AdminAtlasManager: React.FC = () => {
   // Pestañas Principales: 'mapeador' | 'lesiones' | 'regiones' | 'sandbox'
@@ -117,6 +129,8 @@ const AdminAtlasManager: React.FC = () => {
   // ─── ESTADOS DEL CONFIGURADOR DE REGIONES ────────────────────────
   const [editingRegion, setEditingRegion] = useState<AtlasRegion | null>(null);
   const [regionForm, setRegionForm] = useState<Partial<AtlasRegion>>({});
+  const [uploadingLayer, setUploadingLayer] = useState<string | null>(null);
+  const [showRawUrls, setShowRawUrls] = useState(false);
 
   // Carga de datos
   const loadData = async (forceRefresh = false) => {
@@ -359,14 +373,105 @@ const AdminAtlasManager: React.FC = () => {
     }
   };
 
-  // ─── LÓGICA DE REGIONES Y CAPAS ──────────────────────────────────
+  // ─── LÓGICA DE REGIONES Y SUBIDA DE CAPAS LOCALES ───────────────
+  const handleLayerFileUpload = (layerKey: AnatomyLayer, file: File) => {
+    if (!editingRegion || !file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showFeedback('error', 'Por favor selecciona un archivo de imagen válido (PNG, JPG, WebP, SVG).');
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      showFeedback('error', 'La imagen supera los 20MB. Recomendamos usar imágenes optimizadas.');
+      return;
+    }
+
+    setUploadingLayer(layerKey);
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64Data = reader.result as string;
+
+      try {
+        // Enviar al endpoint local de Vite para escribir el archivo directamente en public/atlas/<regionId>/
+        const response = await fetch('/api/upload-atlas-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            regionId: editingRegion.id,
+            layerKey,
+            fileName: file.name,
+            base64Data
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        if (data.success && data.url) {
+          setRegionForm((prev) => ({
+            ...prev,
+            layers: {
+              ...(prev.layers || { skin: '', muscles: '', vessels: '', nerves: '', bones: '' }),
+              [layerKey]: data.url
+            }
+          }));
+          showFeedback('success', `Archivo guardado físicamente en ${data.relativePath || data.url}`);
+        } else {
+          throw new Error(data.error || 'Error al procesar subida local');
+        }
+      } catch (err: any) {
+        console.warn('Endpoint local Vite no disponible, asignando preview en memoria:', err);
+        // Fallback en memoria si se ejecuta fuera del entorno de desarrollo
+        setRegionForm((prev) => ({
+          ...prev,
+          layers: {
+            ...(prev.layers || { skin: '', muscles: '', vessels: '', nerves: '', bones: '' }),
+            [layerKey]: base64Data
+          }
+        }));
+        showFeedback('success', 'Imagen cargada en la vista previa.');
+      } finally {
+        setUploadingLayer(null);
+      }
+    };
+
+    reader.onerror = () => {
+      setUploadingLayer(null);
+      showFeedback('error', 'Error al leer el archivo seleccionado.');
+    };
+
+    reader.readAsDataURL(file);
+  };
+
   const handleSaveRegionConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRegion) return;
 
     try {
+      // 1. Guardar en Firestore
       await saveAtlasRegionConfigInFirestore(editingRegion.id, regionForm);
-      showFeedback('success', `Configuración de la región "${editingRegion.name}" actualizada.`);
+
+      // 2. Sincronizar también con el código local src/data/atlasRegions.ts
+      try {
+        await fetch('/api/save-region-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            regionId: editingRegion.id,
+            layers: regionForm.layers,
+            name: regionForm.name,
+            icon: regionForm.icon
+          })
+        });
+      } catch (apiErr) {
+        console.warn('Sincronización local de código no disponible:', apiErr);
+      }
+
+      showFeedback('success', `Configuración de la región "${editingRegion.name}" actualizada con éxito.`);
       setEditingRegion(null);
       await loadData(true);
     } catch (err) {
@@ -377,14 +482,15 @@ const AdminAtlasManager: React.FC = () => {
   // Filtros
   const currentStructures = selectedRegion?.structures || [];
   const visibleStructures = currentStructures.filter(s => s.layer === selectedLayer);
+  const qSearch = searchQuery.toLowerCase().trim();
   const filteredStructures = visibleStructures.filter(s => 
-    s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.description.toLowerCase().includes(searchQuery.toLowerCase())
+    (s.name || '').toLowerCase().includes(qSearch) ||
+    (s.description || '').toLowerCase().includes(qSearch)
   );
 
   const filteredLesiones = lesiones.filter(l => {
-    const matchesSearch = l.titulo.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          l.sintoma.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (l.titulo || '').toLowerCase().includes(qSearch) || 
+                          (l.sintoma || '').toLowerCase().includes(qSearch);
     const matchesZona = filterZona === 'todas' || l.zona === filterZona;
     return matchesSearch && matchesZona;
   });
@@ -1213,30 +1319,53 @@ const AdminAtlasManager: React.FC = () => {
       )}
 
       {/* ─────────────────────────────────────────────────────────────────────────────
-          MODAL: CONFIGURACIÓN DE REGIÓN Y CAPAS DE IMÁGENES
+          MODAL: CONFIGURACIÓN DE REGIÓN Y SUBIDA DE CAPAS LOCALES
          ───────────────────────────────────────────────────────────────────────────── */}
       {editingRegion && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 bg-teal-600 text-white flex items-center justify-between">
-              <h3 className="font-bold text-white text-base flex items-center gap-2">
-                <Settings className="w-5 h-5" />
-                Configurar Capas de la Región: {editingRegion.name}
-              </h3>
-              <button onClick={() => setEditingRegion(null)} className="text-teal-100 hover:text-white">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+            {/* Header del Modal */}
+            <div className="px-6 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex items-center justify-between shrink-0 shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-white/20 rounded-xl backdrop-blur-sm border border-white/20">
+                  <Settings className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-base leading-tight">
+                    Configurar Región y Capas: {editingRegion.name}
+                  </h3>
+                  <p className="text-[11px] text-teal-100 font-medium">
+                    MoveCore Fisio • Almacenamiento Local en Proyecto (/public/atlas/)
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setEditingRegion(null)} 
+                className="text-teal-100 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveRegionConfig} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSaveRegionConfig} className="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+              {/* Notita explicativa clínica */}
+              <div className="p-3 bg-teal-50/70 border border-teal-200/80 rounded-xl flex items-start gap-2.5 text-xs text-teal-900">
+                <FolderOpen className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre en Español *</label>
+                  <span className="font-bold">Almacenamiento Local de Máxima Velocidad:</span> Los archivos que subas se guardan físicamente en la carpeta <code className="bg-teal-100 px-1.5 py-0.5 rounded font-mono text-[11px] font-bold">/public/atlas/{editingRegion.id}/</code> de tu proyecto, garantizando carga instantánea para el paciente sin costos de base de datos.
+                </div>
+              </div>
+
+              {/* Nombre e Icono */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre de la Región (Español) *</label>
                   <input
                     type="text"
                     required
                     value={regionForm.name || ''}
                     onChange={(e) => setRegionForm({ ...regionForm, name: e.target.value })}
+                    placeholder="Ej. Cabeza y Cara"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
@@ -1247,82 +1376,169 @@ const AdminAtlasManager: React.FC = () => {
                     type="text"
                     value={regionForm.icon || ''}
                     onChange={(e) => setRegionForm({ ...regionForm, icon: e.target.value })}
+                    placeholder="👤"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm text-center font-bold"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold text-teal-700 uppercase tracking-wider">URLs de Imágenes por Capa:</h4>
+              {/* Sección de Capas Anatómicas */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-teal-600" />
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Capas Anatómicas e Imágenes del Muñeco:
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRawUrls(!showRawUrls)}
+                    className="text-[11px] text-teal-700 hover:text-teal-900 font-semibold underline flex items-center gap-1"
+                  >
+                    {showRawUrls ? 'Ocultar rutas manuales' : 'Modo manual / Ver rutas'}
+                  </button>
+                </div>
                 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Músculos (muscles)</label>
-                  <input
-                    type="text"
-                    value={regionForm.layers?.muscles || ''}
-                    onChange={(e) => setRegionForm({
-                      ...regionForm,
-                      layers: { ...regionForm.layers, muscles: e.target.value } as any
-                    })}
-                    placeholder="/atlas/dorsal/front-muscles.png"
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
-                  />
-                </div>
+                <div className="space-y-3">
+                  {ATLAS_LAYERS_CONFIG.map((layer) => {
+                    const currentUrl = regionForm.layers?.[layer.key] || '';
+                    const isUploading = uploadingLayer === layer.key;
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Huesos (bones)</label>
-                  <input
-                    type="text"
-                    value={regionForm.layers?.bones || ''}
-                    onChange={(e) => setRegionForm({
-                      ...regionForm,
-                      layers: { ...regionForm.layers, bones: e.target.value } as any
-                    })}
-                    placeholder="/atlas/dorsal/front-bones.png"
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
-                  />
-                </div>
+                    return (
+                      <div 
+                        key={layer.key}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (e.dataTransfer.files?.[0]) {
+                            handleLayerFileUpload(layer.key, e.dataTransfer.files[0]);
+                          }
+                        }}
+                        className="bg-slate-50/80 hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2.5 transition-all group"
+                      >
+                        {/* Cabecera de la capa */}
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">{layer.icon}</span>
+                            <div>
+                              <span className="text-xs font-bold text-slate-800">{layer.label}</span>
+                              <p className="text-[10px] text-slate-500">{layer.description}</p>
+                            </div>
+                          </div>
+                          {currentUrl ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold flex items-center gap-1">
+                              <CheckCircle className="w-3 h-3 text-emerald-600" /> Imagen asignada
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
+                              Sin imagen
+                            </span>
+                          )}
+                        </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Nervios (nerves)</label>
-                  <input
-                    type="text"
-                    value={regionForm.layers?.nerves || ''}
-                    onChange={(e) => setRegionForm({
-                      ...regionForm,
-                      layers: { ...regionForm.layers, nerves: e.target.value } as any
-                    })}
-                    placeholder="/atlas/dorsal/front-nerves.png"
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
-                  />
-                </div>
+                        {/* Fila interactiva: Miniatura + Botón de Carga + Indicador */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                          {/* Miniatura previa con patrón damero de transparencia */}
+                          <div className="w-16 h-16 rounded-xl border border-slate-200 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:6px_6px] bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center relative shadow-inner">
+                            {currentUrl ? (
+                              <img
+                                src={currentUrl}
+                                alt={layer.label}
+                                className="w-full h-full object-contain p-1"
+                                onError={(e) => {
+                                  // Fallback visual si la imagen aún no existe físicamente
+                                  (e.target as HTMLElement).style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <ImageIcon className="w-6 h-6 text-slate-400" />
+                            )}
+                          </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Capa Vasos Sanguíneos (vessels)</label>
-                  <input
-                    type="text"
-                    value={regionForm.layers?.vessels || ''}
-                    onChange={(e) => setRegionForm({
-                      ...regionForm,
-                      layers: { ...regionForm.layers, vessels: e.target.value } as any
-                    })}
-                    placeholder="/atlas/dorsal/front-vessels.png"
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs font-mono"
-                  />
+                          {/* Controles de Subida */}
+                          <div className="flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {/* Input oculto activado por label */}
+                              <input
+                                type="file"
+                                id={`file-input-${layer.key}`}
+                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                disabled={isUploading}
+                                onChange={(e) => {
+                                  if (e.target.files?.[0]) {
+                                    handleLayerFileUpload(layer.key, e.target.files[0]);
+                                    e.target.value = '';
+                                  }
+                                }}
+                                className="hidden"
+                              />
+                              <label
+                                htmlFor={`file-input-${layer.key}`}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all ${
+                                  isUploading 
+                                    ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
+                                    : 'bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 hover:border-teal-400'
+                                }`}
+                              >
+                                {isUploading ? (
+                                  <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
+                                    <span>Guardando en el proyecto...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="w-3.5 h-3.5 text-teal-600" />
+                                    <span>{currentUrl ? 'Reemplazar archivo local' : 'Subir archivo de imagen'}</span>
+                                  </>
+                                )}
+                              </label>
+
+                              <span className="text-[11px] text-slate-400 italic">o arrastra la imagen aquí</span>
+                            </div>
+
+                            {/* Ruta relativa */}
+                            <div className="text-[11px] font-mono text-slate-600 truncate bg-white px-2.5 py-1 rounded-lg border border-slate-200/80">
+                              <span className="text-slate-400 select-none">Ruta: </span>
+                              {currentUrl ? currentUrl.split('?')[0] : `(se guardará en /atlas/${editingRegion.id}/front-${layer.key}.png)`}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Input manual opcional si el usuario activó "Modo manual" */}
+                        {showRawUrls && (
+                          <div className="pt-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Editar URL directa manualmente:</label>
+                            <input
+                              type="text"
+                              value={currentUrl}
+                              onChange={(e) => setRegionForm({
+                                ...regionForm,
+                                layers: { ...regionForm.layers, [layer.key]: e.target.value } as any
+                              })}
+                              placeholder={`/atlas/${editingRegion.id}/front-${layer.key}.png`}
+                              className="w-full px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs font-mono focus:ring-1 focus:ring-teal-500"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+              {/* Botones del Modal */}
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditingRegion(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20 flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20 flex items-center gap-1.5 transition-all"
                 >
                   <Save className="w-4 h-4" />
                   Guardar Configuración

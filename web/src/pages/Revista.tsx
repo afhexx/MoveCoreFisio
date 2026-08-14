@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { ArticuloRevista } from '../firebase/types';
-import { BookOpen, Calendar, User, Clock, ChevronLeft, FileText, Download, Maximize2, X, Sparkles } from 'lucide-react';
+import { BookOpen, Calendar, User, ChevronLeft, FileText, Download, Maximize2, X, Sparkles } from 'lucide-react';
 
 const Revista: React.FC = () => {
   const [articulos, setArticulos] = useState<ArticuloRevista[]>([]);
@@ -254,9 +254,6 @@ const Revista: React.FC = () => {
                     <span className="inline-flex px-2.5 py-1 rounded-full bg-teal-50 border border-teal-100 text-teal-600 text-[10px] font-semibold uppercase tracking-widest">
                       {articulo.categoria}
                     </span>
-                    <div className="flex items-center gap-1 text-slate-400 text-[11px] font-medium">
-                      <Clock className="h-3.5 w-3.5" /> 5 min
-                    </div>
                   </div>
 
                   <h3 className="font-display font-semibold text-lg text-slate-800 group-hover:text-teal-600 transition-colors mb-3 line-clamp-2 text-left">

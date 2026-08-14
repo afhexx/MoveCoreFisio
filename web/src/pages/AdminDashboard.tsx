@@ -81,12 +81,18 @@ const AdminDashboard: React.FC = () => {
     return () => unsubRegistros();
   }, [userProfile]);
 
-  // Combinar nombres de pacientes
+  // Combinar nombres de pacientes y normalizar campos de compatibilidad
   const registrosConNombres = useMemo(() => {
     return allRegistros.map(reg => {
-      const paciente = pacientesList.find(p => p.id === reg.usuario_id);
+      const uId = typeof reg.usuario_id === 'string' ? reg.usuario_id : (reg.usuario_id as any)?.id;
+      const paciente = pacientesList.find(p => p.id === uId || p.id === reg.usuario_id);
+      const zonaFormateada = reg.zona || (reg as any).zona_dolor || 'General';
+      const nivelFormateado = typeof reg.nivel === 'number' ? reg.nivel : ((reg as any).nivel_dolor ?? 0);
       return {
         ...reg,
+        usuario_id: uId || reg.usuario_id,
+        zona: zonaFormateada,
+        nivel: nivelFormateado,
         paciente_nombre: paciente?.nombre || 'Paciente'
       };
     });

@@ -14,6 +14,7 @@ export interface Usuario {
   id: string;
   nombre: string;
   correo: string;
+  email?: string;
   rol: UserRole;
   /** Fecha en la que el usuario creó su cuenta */
   fecha_registro: Timestamp;

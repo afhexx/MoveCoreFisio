@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { collection, getDocs, doc, query, where, updateDoc, addDoc, Timestamp, getDoc } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth, db } from '../firebase/config';
 import { Usuario, Ejercicio, ProgresoPaciente, RegistroDolorDiario } from '../firebase/types';
 import { generatePdfReport } from '../utils/generatePdfReport';
 import { getCachedPatients, getCachedExercises, clearCache } from '../services/dataCache';
@@ -32,7 +33,8 @@ import {
   Upload,
   Bell,
   Send,
-  X
+  X,
+  KeyRound
 } from 'lucide-react';
 
 const AdminRoutineAssigner: React.FC = () => {
@@ -50,6 +52,33 @@ const AdminRoutineAssigner: React.FC = () => {
   const [notifSuccess, setNotifSuccess] = useState('');
 
   // Estados de Ficha Clínica
+  const [resettingPass, setResettingPass] = useState(false);
+
+  const handleAdminResetPassword = async () => {
+    const correoDestino = selectedPatient?.correo || (selectedPatient as any)?.email;
+    if (!selectedPatient || !correoDestino) {
+      alert('El paciente seleccionado no tiene un correo electrónico registrado.');
+      return;
+    }
+
+    const confirmSend = window.confirm(
+      `¿Deseas enviar un enlace seguro para restablecer la contraseña a ${selectedPatient.nombre || 'este paciente'} (${correoDestino})?`
+    );
+
+    if (!confirmSend) return;
+
+    setResettingPass(true);
+    try {
+      await sendPasswordResetEmail(auth, correoDestino);
+      setMsgClinica(`¡Enlace seguro enviado a ${correoDestino}! El paciente podrá restablecer su clave.`);
+      setTimeout(() => setMsgClinica(''), 5000);
+    } catch (err: any) {
+      console.error('Error enviando enlace de restablecimiento:', err);
+      alert(`Error al enviar el correo: ${err.message || 'Inténtalo de nuevo.'}`);
+    } finally {
+      setResettingPass(false);
+    }
+  };
   const [cedula, setCedula] = useState('');
   const [edad, setEdad] = useState(0);
   const [peso, setPeso] = useState(0);
@@ -683,27 +712,38 @@ const AdminRoutineAssigner: React.FC = () => {
             <p className="text-slate-400 text-xs font-semibold py-8 text-center">NO HAY PACIENTES REGISTRADOS</p>
           ) : (
             <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1">
-              {patients.filter(pat => pat.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || pat.correo.toLowerCase().includes(searchQuery.toLowerCase())).map((pat) => (
-                <button
-                  key={pat.id}
-                  onClick={() => setSelectedPatient(pat)}
-                  className={`w-full p-3 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
-                    selectedPatient?.id === pat.id
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-extrabold'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold ${
-                    selectedPatient?.id === pat.id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'
-                  }`}>
-                    {pat.nombre.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="overflow-hidden">
-                    <p className="text-xs truncate">{pat.nombre}</p>
-                    <p className="text-[10px] text-slate-400 font-semibold truncate">{pat.correo}</p>
-                  </div>
-                </button>
-              ))}
+              {patients.filter((pat) => {
+                const query = searchQuery.toLowerCase().trim();
+                const nombre = (pat.nombre || '').toLowerCase();
+                const correo = (pat.correo || pat.email || '').toLowerCase();
+                return nombre.includes(query) || correo.includes(query);
+              }).map((pat) => {
+                const nombreMostrar = pat.nombre || pat.correo || pat.email || 'Paciente sin nombre';
+                const correoMostrar = pat.correo || pat.email || '';
+                const inicial = nombreMostrar.trim().charAt(0).toUpperCase() || 'P';
+
+                return (
+                  <button
+                    key={pat.id}
+                    onClick={() => setSelectedPatient(pat)}
+                    className={`w-full p-3 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                      selectedPatient?.id === pat.id
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-extrabold'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold ${
+                      selectedPatient?.id === pat.id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {inicial}
+                    </div>
+                    <div className="overflow-hidden">
+                      <p className="text-xs truncate">{nombreMostrar}</p>
+                      {correoMostrar && <p className="text-[10px] text-slate-400 font-semibold truncate">{correoMostrar}</p>}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -722,6 +762,18 @@ const AdminRoutineAssigner: React.FC = () => {
                   </h3>
                   
                   <div className="flex items-center gap-2">
+                    {userProfile?.rol === 'admin' && (
+                      <button
+                        type="button"
+                        onClick={handleAdminResetPassword}
+                        disabled={resettingPass}
+                        className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs rounded-xl border border-amber-200 flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                        title="Enviar correo seguro para que el paciente restablezca su clave"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{resettingPass ? 'Enviando...' : 'Resetear Clave'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setIsNotifModalOpen(true)}

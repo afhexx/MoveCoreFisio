@@ -87,15 +87,16 @@ const AdminExercises: React.FC = () => {
     let result = exercises;
 
     if (searchTerm.trim() !== '') {
+      const q = searchTerm.toLowerCase().trim();
       result = result.filter(ex => 
-        ex.titulo.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        ex.descripcion.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ex.tipo_lesion.toLowerCase().includes(searchTerm.toLowerCase())
+        (ex.titulo || '').toLowerCase().includes(q) || 
+        (ex.descripcion || '').toLowerCase().includes(q) ||
+        (ex.tipo_lesion || '').toLowerCase().includes(q)
       );
     }
 
     if (filterZone !== 'todos') {
-      result = result.filter(ex => ex.zona_anatomica.toLowerCase() === filterZone.toLowerCase());
+      result = result.filter(ex => (ex.zona_anatomica || '').toLowerCase() === filterZone.toLowerCase());
     }
 
     setFilteredExercises(result);

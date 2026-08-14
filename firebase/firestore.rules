@@ -130,10 +130,14 @@ service cloud.firestore {
 
     // Reglas para la colección 'registros_dolor_diario'
     match /registros_dolor_diario/{registroId} {
-      allow create: if isAuthenticated() && request.resource.data.usuario_id == request.auth.uid;
+      allow create: if isAuthenticated() && (
+        request.resource.data.usuario_id == request.auth.uid ||
+        request.resource.data.usuario_id == /databases/$(database)/documents/usuarios/$(request.auth.uid)
+      );
       
       allow read: if isAuthenticated() && (
         resource.data.usuario_id == request.auth.uid ||
+        resource.data.usuario_id == /databases/$(database)/documents/usuarios/$(request.auth.uid) ||
         isUserRole('fisioterapeuta') ||
         isUserRole('admin')
       );
@@ -143,7 +147,10 @@ service cloud.firestore {
         isUserRole('admin')
       );
       
-      allow delete: if isAuthenticated() && isUserRole('admin');
+      allow delete: if isAuthenticated() && (
+        isUserRole('fisioterapeuta') ||
+        isUserRole('admin')
+      );
     }
 
     // Reglas para la colección 'notificaciones'

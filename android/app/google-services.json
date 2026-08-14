@@ -12,7 +12,20 @@
           "package_name": "com.example.movecorefisio"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "915599975414-pol5nip76jqqr1gi1lfdssnib28atmb0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.movecorefisio",
+            "certificate_hash": "486844cfefdae30b5016bdb5b46a9bf13f7274c3"
+          }
+        },
+        {
+          "client_id": "915599975414-qudjc40lv679eqi9oervvvk4pj0p3ffk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAU5MVyVVX7QVFeN4UcHxnovKO0iY23kMc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "915599975414-qudjc40lv679eqi9oervvvk4pj0p3ffk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

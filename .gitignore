@@ -70,3 +70,7 @@ Thumbs.db
 
 # Local exercise videos
 videosnofirebase/
+
+# Artifacts
+.artifacts/
+*.artifact.md

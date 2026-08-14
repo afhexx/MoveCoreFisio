@@ -13,11 +13,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import com.example.movecorefisio.ui.theme.GlassStroke
 import com.example.movecorefisio.ui.theme.Primary
-import com.example.movecorefisio.ui.theme.SurfaceContainer
 import com.example.movecorefisio.ui.theme.TextPrimary
 import com.example.movecorefisio.ui.theme.TextSecondary
-import androidx.compose.material3.MaterialTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,10 +37,19 @@ fun PatientScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.drawBehind {
+                    val strokeWidth = 1.dp.toPx()
+                    drawLine(
+                        color = GlassStroke,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = strokeWidth
+                    )
+                },
                 title = {
-                    Column {
-                        Text(text = "MoveCoreFisio", color = Primary, style = MaterialTheme.typography.titleMedium)
-                        Text(text = "Hola, $userName", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Row {
+                        Text(text = "MoveCore", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text(text = "Fisio", color = Primary, style = MaterialTheme.typography.titleMedium)
                     }
                 },
                 actions = {
@@ -42,12 +57,12 @@ fun PatientScaffold(
                         Icon(
                             imageVector = Icons.Default.Logout,
                             contentDescription = "Cerrar sesión",
-                            tint = TextPrimary
+                            tint = TextSecondary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SurfaceContainer
+                    containerColor = Color.White
                 )
             )
         },

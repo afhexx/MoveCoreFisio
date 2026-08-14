@@ -20,18 +20,10 @@ import com.example.movecorefisio.ui.components.GlassButton
 import com.example.movecorefisio.ui.components.GlassCard
 import com.example.movecorefisio.ui.patient.components.PatientScaffold
 import com.example.movecorefisio.ui.patient.components.PatientTab
+import java.util.Locale
 
-val Surface = Color(0xFF0A0C10)
-val SurfaceContainer = Color(0xFF141820)
-val SurfaceContainerHigh = Color(0xFF1E2430)
-val PrimaryContainer = Color(0xFF5E6C8F)
-val Primary = Color(0xFF5E6C8F)
-val Secondary = Color(0xFF3E445B)
-val TextSecondary = Color(0xFFA5ADC1)
-val TextPrimary = Color(0xFFFFFFFF)
-val Success = Color(0xFF34D399)
-val Warning = Color(0xFFFBBF24)
-val Danger = Color(0xFFEF4444)
+import com.example.movecorefisio.ui.theme.*
+import androidx.compose.ui.graphics.Brush
 
 @Composable
 fun PatientProfileScreen(
@@ -39,6 +31,25 @@ fun PatientProfileScreen(
     onSignOut: () -> Unit,
     viewModel: PatientDashboardViewModel = hiltViewModel()
 ) {
+    val currentUser by viewModel.currentUser.collectAsState()
+
+    val displayName = currentUser?.nombre?.takeIf { it.isNotBlank() } ?: "Paciente"
+    val displayEmail = currentUser?.correo?.takeIf { it.isNotBlank() } ?: "Sin correo registrado"
+    val displayRole = currentUser?.rol?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } ?: "Paciente"
+    val age = currentUser?.edad?.takeIf { it > 0 }?.let { "$it años" } ?: "No registrada"
+    val sex = currentUser?.sexo?.takeIf { it.isNotBlank() } ?: "No especificado"
+    val weight = currentUser?.peso?.takeIf { it > 0.0 }?.let { "$it kg" } ?: "No registrado"
+    val height = currentUser?.estatura?.takeIf { it > 0.0 }?.let { "$it m" } ?: "No registrada"
+
+    val imcValue = if ((currentUser?.peso ?: 0.0) > 0.0 && (currentUser?.estatura ?: 0.0) > 0.0) {
+        val h = currentUser!!.estatura
+        val imc = currentUser!!.peso / (h * h)
+        String.format(Locale.getDefault(), "%.1f", imc)
+    } else null
+
+    val diagnosis = currentUser?.diagnostico?.takeIf { it.isNotBlank() } ?: "Evaluación kinesiológica pendiente."
+    val history = currentUser?.historialClinico?.takeIf { it.isNotBlank() } ?: "Sin antecedentes clínicos registrados."
+
     PatientScaffold(
         selectedTab = PatientTab.PROFILE,
         onTabSelected = onTabSelected,
@@ -62,24 +73,24 @@ fun PatientProfileScreen(
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .background(PrimaryContainer, shape = CircleShape),
+                            .background(Brush.linearGradient(listOf(Primary, Success)), shape = CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = "Avatar",
-                            tint = TextPrimary,
+                            tint = Color.White,
                             modifier = Modifier.size(40.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Juan Pérez",
+                        text = displayName,
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         color = TextPrimary
                     )
                     Text(
-                        text = "juan.perez@email.com",
+                        text = displayEmail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -89,7 +100,7 @@ fun PatientProfileScreen(
                         color = Secondary
                     ) {
                         Text(
-                            text = "Paciente",
+                            text = displayRole,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium,
                             color = TextPrimary
@@ -112,28 +123,49 @@ fun PatientProfileScreen(
                     
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(text = "Edad: 45 años", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Text(text = "Sexo: Masculino", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Edad", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Text(text = age, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Sexo", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Text(text = sex, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        }
                     }
                     
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(text = "Peso: 75 kg", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Text(text = "Estatura: 1.75 m", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Peso", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Text(text = weight, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Estatura", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Text(text = height, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (imcValue != null) {
+                        val imcFloat = imcValue.replace(",", ".").toFloatOrNull() ?: 0f
+                        val (imcBg, imcText) = when {
+                            imcFloat < 18.5f -> Sky50 to Sky600
+                            imcFloat < 25f -> Teal50 to Teal700
+                            imcFloat < 30f -> Amber50 to Amber700
+                            else -> Rose50 to Rose700
+                        }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Success.copy(alpha = 0.2f)
+                            color = imcBg
                         ) {
                             Text(
-                                text = "IMC: 24.5",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                color = Success,
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "IMC: $imcValue",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                color = imcText,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -147,7 +179,7 @@ fun PatientProfileScreen(
                         color = TextSecondary
                     )
                     Text(
-                        text = "Esguince de tobillo grado II. Recuperación funcional en curso.",
+                        text = diagnosis,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary
                     )
@@ -160,7 +192,7 @@ fun PatientProfileScreen(
                         color = TextSecondary
                     )
                     Text(
-                        text = "Hipertensión controlada. Sin alergias conocidas.",
+                        text = history,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary
                     )
@@ -232,12 +264,15 @@ fun PatientProfileScreen(
             }
 
             // 4. Logout CTA
-            GlassButton(
-                text = "CERRAR SESIÓN SEGURA",
+            Button(
                 onClick = onSignOut,
-                isPrimary = false,
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Rose50, contentColor = Rose700),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, GlassStroke)
+            ) {
+                Text("CERRAR SESIÓN SEGURA", fontWeight = FontWeight.Bold)
+            }
             
             Spacer(modifier = Modifier.height(16.dp))
         }

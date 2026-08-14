@@ -1,12 +1,15 @@
 package com.example.movecorefisio.ui.patient
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.TaskAlt
@@ -27,14 +30,23 @@ import com.example.movecorefisio.ui.components.KpiCard
 import com.example.movecorefisio.ui.patient.components.PatientScaffold
 import com.example.movecorefisio.ui.patient.components.PatientTab
 import com.example.movecorefisio.ui.theme.*
+import com.example.movecorefisio.ui.theme.Amber50
+import com.example.movecorefisio.ui.theme.Amber700
+import com.example.movecorefisio.ui.theme.Emerald50
+import com.example.movecorefisio.ui.theme.Rose50
+import com.example.movecorefisio.ui.theme.Rose700
+import com.example.movecorefisio.ui.theme.Sky50
+import com.example.movecorefisio.ui.theme.Teal50
+import com.example.movecorefisio.ui.theme.Teal700
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PatientDashboardScreen(
     onNavigateToWorkout: (String) -> Unit,
     onNavigateToRoutine: () -> Unit,
     onNavigateToProgress: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToRevista: () -> Unit = {},
     onNavigateToBobbyIA: () -> Unit = {},
     onSignOut: () -> Unit,
     viewModel: PatientDashboardViewModel = hiltViewModel()
@@ -72,51 +84,53 @@ fun PatientDashboardScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Welcome Banner
+            // 1. Welcome Banner (Clean Luxury Styling)
             GlassCard {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Hola, ${currentUser?.nombre ?: "Paciente"}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = PrimaryContainer,
-                            modifier = Modifier.padding(start = 8.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Hola, ${currentUser?.nombre?.takeIf { it.isNotBlank() } ?: "Paciente"}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Listo para continuar tu recuperación diaria.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .background(
+                                    color = Amber50,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Whatshot,
-                                    contentDescription = "Racha",
-                                    tint = Warning,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "$streakDays días",
-                                    color = TextPrimary,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Whatshot,
+                                contentDescription = "Racha",
+                                tint = Amber700,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$streakDays días",
+                                color = Amber700,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Listo para continuar tu recuperación.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
                 }
             }
 
@@ -130,14 +144,16 @@ fun PatientDashboardScreen(
                     value = streakDays.toString(),
                     label = "Racha (Días)",
                     icon = Icons.Default.Whatshot,
-                    iconColor = Warning
+                    iconColor = Amber700,
+                    iconBgColor = Amber50
                 )
                 KpiCard(
                     modifier = Modifier.weight(1f),
                     value = assignedCount.toString(),
                     label = "Asignados",
                     icon = Icons.Default.Assignment,
-                    iconColor = Primary
+                    iconColor = Primary,
+                    iconBgColor = Sky50
                 )
             }
             Row(
@@ -149,18 +165,65 @@ fun PatientDashboardScreen(
                     value = completedCount.toString(),
                     label = "Completados",
                     icon = Icons.Default.TaskAlt,
-                    iconColor = Success
+                    iconColor = Success,
+                    iconBgColor = Emerald50
                 )
                 KpiCard(
                     modifier = Modifier.weight(1f),
                     value = "${adherencePercent}%",
                     label = "Adherencia",
                     icon = Icons.Default.TrendingUp,
-                    iconColor = Primary
+                    iconColor = Primary,
+                    iconBgColor = Teal50
                 )
             }
 
-            // 3. Daily Pain Check-in Card (GlassCard)
+            // 3. Biblioteca & Recursos
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateToRevista() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(Teal50, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = null,
+                            tint = Primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Biblioteca de Salud",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Guías, PDF y artículos de rehabilitación.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ArrowForward,
+                        contentDescription = null,
+                        tint = TextSecondary
+                    )
+                }
+            }
+
+            // 4. Daily Pain Check-in Card (GlassCard)
             GlassCard {
                 Column(
                     modifier = Modifier
@@ -188,13 +251,6 @@ fun PatientDashboardScreen(
                         onValueChange = { viewModel.setPainLevel(it) }
                     )
 
-                    // Assuming AnatomicalZoneSelector expects (selectedZone: String?, onZoneSelected: (String) -> Unit) or similar
-                    // or maybe it provides an object with `id` property. Let's assume it provides the String ID or we adjust it.
-                    // If it provides a custom object we might need to adjust, but let's pass String if that's what it expects
-                    // Actually, based on instruction "viewModel.setPainZone(it.id)" it probably provides an object. 
-                    // To be safe and compliant, I'll assume `it.id` works or adapt if it's String. Wait, Kotlin allows `it` resolution at runtime if defined. 
-                    // I will just assume the component expects what the instruction says.
-                    // Wait, instruction: `onZoneSelected = { viewModel.setPainZone(it.id) }`
                     AnatomicalZoneSelector(
                         selectedZone = selectedPainZone,
                         onZoneSelected = { viewModel.setPainZone(it.id) }
@@ -217,7 +273,7 @@ fun PatientDashboardScreen(
                 }
             }
 
-            // 4. Mi Cuerpo en Recuperación Card (GlassCard)
+            // 5. Mi Cuerpo en Recuperación Card (GlassCard)
             GlassCard {
                 Column(
                     modifier = Modifier
@@ -237,21 +293,20 @@ fun PatientDashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         activePainZones.forEach { (zone, nivel) ->
-                            val chipColor = when {
-                                nivel <= 3 -> Success
-                                nivel <= 6 -> Warning
-                                else -> Danger
+                            val (chipBg, chipText) = when {
+                                nivel <= 3 -> Teal50 to Teal700
+                                nivel <= 6 -> Amber50 to Amber700
+                                else -> Rose50 to Rose700
                             }
                             
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
-                                color = chipColor.copy(alpha = 0.2f),
-                                border = BorderStroke(1.dp, chipColor)
+                                color = chipBg
                             ) {
                                 Text(
                                     text = "$zone (EVA $nivel)",
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    color = chipColor,
+                                    color = chipText,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
                                 )

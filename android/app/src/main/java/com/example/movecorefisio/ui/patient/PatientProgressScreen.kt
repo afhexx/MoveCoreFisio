@@ -20,14 +20,7 @@ import com.example.movecorefisio.ui.components.KpiCard
 import com.example.movecorefisio.ui.patient.components.PatientScaffold
 import com.example.movecorefisio.ui.patient.components.PatientTab
 
-private val SurfaceColor = Color(0xFF0A0C10)
-private val SurfaceContainerHighColor = Color(0xFF1E2430)
-private val PrimaryColor = Color(0xFF5E6C8F)
-private val TextSecondaryColor = Color(0xFFA5ADC1)
-private val TextPrimaryColor = Color(0xFFFFFFFF)
-private val SuccessColor = Color(0xFF34D399)
-private val WarningColor = Color(0xFFFBBF24)
-private val DangerColor = Color(0xFFEF4444)
+import com.example.movecorefisio.ui.theme.*
 
 @Composable
 fun PatientProgressScreen(
@@ -40,10 +33,10 @@ fun PatientProgressScreen(
         onTabSelected = onTabSelected,
         onSignOut = onSignOut
     ) { paddingValues ->
-        Column(
+                Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(SurfaceColor)
+                .background(Surface)
                 .padding(paddingValues)
                 .padding(24.dp)
                 .verticalScroll(rememberScrollState()),
@@ -54,13 +47,13 @@ fun PatientProgressScreen(
                 Text(
                     text = "Mi Progreso y Evolución",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = PrimaryColor,
+                    color = Primary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Histórico de rendimiento y control del dolor",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondaryColor
+                    color = TextSecondary
                 )
             }
 
@@ -69,7 +62,7 @@ fun PatientProgressScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Adherencia al Tratamiento",
-                        color = TextPrimaryColor,
+                        color = TextPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -79,8 +72,8 @@ fun PatientProgressScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Progreso global", color = TextSecondaryColor)
-                        Text("85%", color = SuccessColor, fontWeight = FontWeight.Bold)
+                        Text("Progreso global", color = TextSecondary)
+                        Text("85%", color = Success, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     LinearProgressIndicator(
@@ -89,8 +82,8 @@ fun PatientProgressScreen(
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = SuccessColor,
-                        trackColor = SurfaceContainerHighColor
+                        color = Success,
+                        trackColor = SurfaceContainerHigh
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -98,12 +91,12 @@ fun PatientProgressScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Completados", color = TextSecondaryColor, style = MaterialTheme.typography.bodySmall)
-                            Text("102", color = TextPrimaryColor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Completados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text("102", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Asignados", color = TextSecondaryColor, style = MaterialTheme.typography.bodySmall)
-                            Text("120", color = TextPrimaryColor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Asignados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text("120", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -114,7 +107,7 @@ fun PatientProgressScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Actividad Semanal",
-                        color = TextPrimaryColor,
+                        color = TextPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -141,12 +134,12 @@ fun PatientProgressScreen(
                                         .width(24.dp)
                                         .fillMaxHeight(heightFraction.coerceAtLeast(0.01f))
                                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                        .background(PrimaryColor)
+                                        .background(if (heightFraction > 0.1f) Primary else SurfaceContainerHigh)
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = day,
-                                    color = TextSecondaryColor,
+                                    color = TextSecondary,
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -160,16 +153,16 @@ fun PatientProgressScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Historial de Dolor (EVA)",
-                        color = TextPrimaryColor,
+                        color = TextPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     val reports = listOf(
-                        PainReport("10 Oct", "Rodilla Izquierda", 7, DangerColor),
-                        PainReport("08 Oct", "Rodilla Izquierda", 8, DangerColor),
-                        PainReport("05 Oct", "Rodilla Izquierda", 6, WarningColor)
+                        PainReport("10 Oct", "Rodilla Izquierda", 7, Rose50, Rose700),
+                        PainReport("08 Oct", "Rodilla Izquierda", 8, Rose50, Rose700),
+                        PainReport("05 Oct", "Rodilla Izquierda", 6, Amber50, Amber700)
                     )
 
                     reports.forEach { report ->
@@ -181,38 +174,37 @@ fun PatientProgressScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text(text = report.date, color = TextSecondaryColor, style = MaterialTheme.typography.bodySmall)
+                                Text(text = report.date, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(SurfaceContainerHighColor)
+                                        .background(SurfaceContainerHigh)
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = report.zone,
-                                        color = TextPrimaryColor,
+                                        color = TextPrimary,
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "EVA: ${report.eva}",
-                                    color = TextPrimaryColor,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(report.statusColor)
-                                )
+                                Surface(
+                                    color = report.bg,
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(
+                                        text = "EVA: ${report.eva}",
+                                        color = report.textCol,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
                             }
                         }
-                        HorizontalDivider(color = SurfaceContainerHighColor, modifier = Modifier.padding(vertical = 4.dp))
+                        HorizontalDivider(color = SurfaceContainerHigh, modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }
             }
@@ -220,4 +212,4 @@ fun PatientProgressScreen(
     }
 }
 
-private data class PainReport(val date: String, val zone: String, val eva: Int, val statusColor: Color)
+private data class PainReport(val date: String, val zone: String, val eva: Int, val bg: Color, val textCol: Color)

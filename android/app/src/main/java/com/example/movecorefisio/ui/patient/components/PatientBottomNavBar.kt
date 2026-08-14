@@ -1,6 +1,8 @@
 package com.example.movecorefisio.ui.patient.components
 
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
@@ -21,6 +23,12 @@ import com.example.movecorefisio.ui.theme.PrimaryContainer
 import com.example.movecorefisio.ui.theme.SurfaceContainer
 import com.example.movecorefisio.ui.theme.TextPrimary
 import com.example.movecorefisio.ui.theme.TextSecondary
+import com.example.movecorefisio.ui.theme.Teal50
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Divider
 
 enum class PatientTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Default.Home),
@@ -29,6 +37,7 @@ enum class PatientTab(val label: String, val icon: ImageVector) {
     PROFILE("Perfil", Icons.Default.Person)
 }
 
+
 @Composable
 fun PatientBottomNavBar(
     selectedTab: PatientTab,
@@ -36,8 +45,16 @@ fun PatientBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     NavigationBar(
-        modifier = modifier.border(width = 1.dp, color = GlassStroke),
-        containerColor = SurfaceContainer,
+        modifier = modifier.drawBehind {
+            val strokeWidth = 1.dp.toPx()
+            drawLine(
+                color = GlassStroke,
+                start = Offset(0f, 0f),
+                end = Offset(size.width, 0f),
+                strokeWidth = strokeWidth
+            )
+        },
+        containerColor = Color.White,
     ) {
         PatientTab.entries.forEach { tab ->
             NavigationBarItem(
@@ -46,11 +63,11 @@ fun PatientBottomNavBar(
                 icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) },
                 label = { Text(text = tab.label) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = TextPrimary,
+                    selectedIconColor = Primary,
                     unselectedIconColor = TextSecondary,
                     selectedTextColor = Primary,
                     unselectedTextColor = TextSecondary,
-                    indicatorColor = PrimaryContainer
+                    indicatorColor = Teal50
                 )
             )
         }

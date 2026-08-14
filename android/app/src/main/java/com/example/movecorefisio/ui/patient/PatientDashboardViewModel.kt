@@ -2,11 +2,13 @@ package com.example.movecorefisio.ui.patient
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.movecorefisio.data.repository.ExerciseRepository
 import com.example.movecorefisio.data.repository.PainReportRepository
 import com.example.movecorefisio.data.repository.ProgressRepository
 import com.example.movecorefisio.data.repository.UserRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.movecare.fisio.model.Ejercicio
 import com.movecare.fisio.model.ProgresoPaciente
 import com.movecare.fisio.model.RegistroDolorDiario
 import com.movecare.fisio.model.Usuario
@@ -29,6 +31,7 @@ class PatientDashboardViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val painReportRepository: PainReportRepository,
     private val progressRepository: ProgressRepository,
+    private val exerciseRepository: ExerciseRepository,
     private val auth: FirebaseAuth
 ) : ViewModel() {
 
@@ -73,6 +76,24 @@ class PatientDashboardViewModel @Inject constructor(
     } else {
         MutableStateFlow(emptyList())
     }
+
+    val allExercises: StateFlow<List<Ejercicio>> = exerciseRepository.getAllExercises().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    data class ProgressWithExercise(
+        val progress: ProgresoPaciente,
+        val exercise: Ejercicio?
+    )
+
+    val routineWithDetails: StateFlow<List<ProgressWithExercise>> = combine(userProgress, allExercises) { progressList, exercises ->
+        progressList.map { progress ->
+            val exercise = exercises.find { it.id == progress.ejercicioId?.id }
+            ProgressWithExercise(progress, exercise)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _painLevel = MutableStateFlow<Float>(2f)
     val painLevel: StateFlow<Float> = _painLevel.asStateFlow()

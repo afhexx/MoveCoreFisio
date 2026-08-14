@@ -26,6 +26,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.movecorefisio.ui.components.AnatomicalZoneSelector
 import com.example.movecorefisio.ui.components.EvaPainSlider
 import com.example.movecorefisio.ui.components.GlassButton
+import com.example.movecorefisio.ui.components.GlassCard
+import com.example.movecorefisio.ui.theme.*
+import com.example.movecorefisio.ui.components.EvaPainSlider
+import com.example.movecorefisio.ui.components.GlassButton
 
 @Composable
 fun PatientOnboardingScreen(
@@ -39,7 +43,7 @@ fun PatientOnboardingScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF0A0C10) // Surface
+        color = Surface
     ) {
         Column(
             modifier = Modifier
@@ -50,7 +54,7 @@ fun PatientOnboardingScreen(
             Text(
                 text = "Bienvenido a MoveCoreFisio",
                 style = MaterialTheme.typography.headlineLarge,
-                color = Color(0xFF5E6C8F) // Primary
+                color = Primary
             )
             
             Spacer(modifier = Modifier.height(8.dp))
@@ -58,64 +62,76 @@ fun PatientOnboardingScreen(
             Text(
                 text = "Evaluación inicial de recuperación",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFFA5ADC1) // TextSecondary
+                color = TextSecondary
             )
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            Text(
-                text = "Selecciona la zona principal donde sientes dolor o malestar:",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFFFFFFFF) // TextPrimary
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Selecciona la zona principal donde sientes dolor o malestar:",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary
+                    )
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            AnatomicalZoneSelector(
-                selectedZone = selectedPainZone,
-                onZoneSelected = { viewModel.setPainZone(it.id) }
-            )
+                    AnatomicalZoneSelector(
+                        selectedZone = selectedPainZone,
+                        onZoneSelected = { viewModel.setPainZone(it.id) }
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
-                text = "Indica tu nivel de dolor actual (EVA 0-10):",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFFFFFFFF)
-            )
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Indica tu nivel de dolor actual (EVA 0-10):",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary
+                    )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            EvaPainSlider(
-                value = painLevel,
-                onValueChange = { viewModel.setPainLevel(it) }
-            )
+                    EvaPainSlider(
+                        value = painLevel,
+                        onValueChange = { viewModel.setPainLevel(it) }
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
-                text = "Describe brevemente tus síntomas:",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFFFFFFFF)
-            )
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Describe brevemente tus síntomas:",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary
+                    )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
-                value = symptomsText,
-                onValueChange = { symptomsText = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF5E6C8F),
-                    unfocusedBorderColor = Color(0xFF3E445B),
-                    focusedContainerColor = Color(0xFF141820),
-                    unfocusedContainerColor = Color(0xFF141820),
-                    focusedTextColor = Color(0xFFFFFFFF),
-                    unfocusedTextColor = Color(0xFFFFFFFF)
-                )
-            )
+                    OutlinedTextField(
+                        value = symptomsText,
+                        onValueChange = { symptomsText = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Primary,
+                            unfocusedBorderColor = GlassStroke,
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        )
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(48.dp))
 

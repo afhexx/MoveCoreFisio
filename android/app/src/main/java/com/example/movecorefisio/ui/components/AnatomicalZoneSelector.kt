@@ -6,17 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -46,10 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.movecorefisio.ui.theme.GlassStroke
 import com.example.movecorefisio.ui.theme.PrimaryContainer
-import com.example.movecorefisio.ui.theme.SurfaceContainer
+import com.example.movecorefisio.ui.theme.Primary
+import com.example.movecorefisio.ui.theme.SurfaceContainerHigh
+import com.example.movecorefisio.ui.theme.Teal50
 import com.example.movecorefisio.ui.theme.TextPrimary
 import com.example.movecorefisio.ui.theme.TextSecondary
 
@@ -60,21 +60,22 @@ data class AnatomicalZone(
 )
 
 val ANATOMICAL_ZONES = listOf(
-    AnatomicalZone("cabeza", "Cabeza", Icons.Default.Psychology),
-    AnatomicalZone("cuello", "Cuello", Icons.Default.SelfImprovement),
-    AnatomicalZone("hombro", "Hombro", Icons.Default.FitnessCenter),
-    AnatomicalZone("codo", "Codo", Icons.Default.SportsGymnastics),
+    AnatomicalZone("cabeza", "Cabeza", Icons.Default.Accessibility),
+    AnatomicalZone("cuello", "Cuello", Icons.Default.AccessibilityNew),
+    AnatomicalZone("hombro", "Hombro", Icons.Default.Accessibility),
+    AnatomicalZone("codo", "Codo", Icons.Default.AccessibilityNew),
     AnatomicalZone("muneca", "Muñeca", Icons.Default.WavingHand),
-    AnatomicalZone("dorsal", "Dorsal", Icons.Default.AccessibilityNew),
-    AnatomicalZone("lumbar", "Lumbar", Icons.Default.Person),
-    AnatomicalZone("cadera", "Cadera", Icons.Default.DirectionsRun),
-    AnatomicalZone("rodilla", "Rodilla", Icons.Default.Healing),
-    AnatomicalZone("tobillo", "Tobillo", Icons.Default.MedicalServices),
-    AnatomicalZone("pie", "Pie", Icons.Default.MonitorHeart)
+    AnatomicalZone("dorsal", "Dorsal", Icons.Default.Accessibility),
+    AnatomicalZone("lumbar", "Lumbar", Icons.Default.AccessibilityNew),
+    AnatomicalZone("cadera", "Cadera", Icons.AutoMirrored.Filled.DirectionsWalk),
+    AnatomicalZone("rodilla", "Rodilla", Icons.AutoMirrored.Filled.DirectionsWalk),
+    AnatomicalZone("tobillo", "Tobillo", Icons.AutoMirrored.Filled.DirectionsWalk),
+    AnatomicalZone("pie", "Pie", Icons.AutoMirrored.Filled.DirectionsWalk)
 )
 
 /**
- * Grid selector for anatomical zones.
+ * Rejilla estática para seleccionar zonas anatómicas. 
+ * Evita el uso de LazyVerticalGrid para prevenir errores de anidamiento de scroll.
  */
 @Composable
 fun AnatomicalZoneSelector(
@@ -83,41 +84,54 @@ fun AnatomicalZoneSelector(
     modifier: Modifier = Modifier,
     columns: Int = 3
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(ANATOMICAL_ZONES) { zone ->
-            val isSelected = selectedZone == zone.id
-            val borderColor = if (isSelected) PrimaryContainer else GlassStroke
-            val bgColor = if (isSelected) SurfaceContainer.copy(alpha = 0.9f) else SurfaceContainer.copy(alpha = 0.6f)
-            val iconColor = if (isSelected) PrimaryContainer else TextSecondary
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(bgColor)
-                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                    .clickable { onZoneSelected(zone) }
-                    .padding(12.dp),
-                contentAlignment = Alignment.Center
+        ANATOMICAL_ZONES.chunked(columns).forEach { rowZones ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = zone.icon,
-                        contentDescription = zone.name,
-                        tint = iconColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = zone.name,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isSelected) TextPrimary else TextSecondary,
-                        maxLines = 1
-                    )
+                rowZones.forEach { zone ->
+                    val isSelected = selectedZone == zone.id
+                    val borderColor = if (isSelected) Primary else GlassStroke
+                    val bgColor = if (isSelected) Teal50 else SurfaceContainerHigh
+                    val iconColor = if (isSelected) Primary else TextSecondary
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(bgColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .clickable { onZoneSelected(zone) }
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = zone.icon,
+                                contentDescription = zone.name,
+                                tint = iconColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = zone.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) TextPrimary else TextSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                
+                // Rellenar espacios vacíos si la última fila no está completa
+                if (rowZones.size < columns) {
+                    repeat(columns - rowZones.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -151,7 +165,7 @@ fun AnatomicalZoneDropdown(
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PrimaryContainer,
+                focusedBorderColor = Primary,
                 unfocusedBorderColor = GlassStroke,
                 focusedTextColor = TextPrimary,
                 unfocusedTextColor = TextPrimary
@@ -162,7 +176,7 @@ fun AnatomicalZoneDropdown(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(SurfaceContainer)
+            modifier = Modifier.background(androidx.compose.ui.graphics.Color.White)
         ) {
             ANATOMICAL_ZONES.forEach { selectionOption ->
                 DropdownMenuItem(
@@ -176,4 +190,3 @@ fun AnatomicalZoneDropdown(
         }
     }
 }
-

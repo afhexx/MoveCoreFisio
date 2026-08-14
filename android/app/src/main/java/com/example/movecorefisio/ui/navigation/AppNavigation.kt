@@ -1,5 +1,7 @@
 package com.example.movecorefisio.ui.navigation
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +25,10 @@ import com.example.movecorefisio.ui.patient.PatientDashboardScreen
 import com.example.movecorefisio.ui.patient.PatientRoutineScreen
 import com.example.movecorefisio.ui.patient.PatientProgressScreen
 import com.example.movecorefisio.ui.patient.PatientProfileScreen
+import com.example.movecorefisio.ui.patient.PatientRevistaScreen
 import com.example.movecorefisio.ui.patient.PatientOnboardingScreen
 import com.example.movecorefisio.ui.patient.WorkoutSessionScreen
 import com.example.movecorefisio.ui.patient.components.PatientTab
-import com.example.movecorefisio.ui.ai.BobbyIABotScreen
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -41,7 +43,7 @@ sealed class Screen(val route: String) {
     object PatientWorkout : Screen("patient/workout/{progressIds}") {
         fun createRoute(progressIds: String) = "patient/workout/$progressIds"
     }
-    object BobbyIABot : Screen("bobby-ia")
+    object PatientRevista : Screen("patient/revista")
     // Physio/Admin
     object PhysioDashboard : Screen("physio/dashboard")
     object PhysioExpediente : Screen("physio/expediente")
@@ -91,7 +93,11 @@ fun AppNavigation(
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Login.route
+        startDestination = Screen.Login.route,
+        enterTransition = { fadeIn(tween(300)) + slideInHorizontally(initialOffsetX = { it / 6 }) },
+        exitTransition = { fadeOut(tween(200)) + slideOutHorizontally(targetOffsetX = { -it / 6 }) },
+        popEnterTransition = { fadeIn(tween(300)) + slideInHorizontally(initialOffsetX = { -it / 6 }) },
+        popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(targetOffsetX = { it / 6 }) }
     ) {
         composable(Screen.Login.route) {
             LoginScreen(
@@ -125,8 +131,8 @@ fun AppNavigation(
                 onNavigateToProfile = {
                     navController.navigate(Screen.PatientProfile.route)
                 },
-                onNavigateToBobbyIA = {
-                    navController.navigate(Screen.BobbyIABot.route)
+                onNavigateToRevista = {
+                    navController.navigate(Screen.PatientRevista.route)
                 },
                 onSignOut = {
                     authViewModel.signOut()
@@ -191,8 +197,8 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Screen.BobbyIABot.route) {
-            BobbyIABotScreen(
+        composable(Screen.PatientRevista.route) {
+            PatientRevistaScreen(
                 onBack = { navController.popBackStack() }
             )
         }

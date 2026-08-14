@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.example.movecorefisio.ui.components.GlassCard
 import com.example.movecorefisio.ui.components.GlassButton
 import com.example.movecorefisio.ui.components.AnatomicalZoneDropdown
+import com.example.movecorefisio.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +40,6 @@ fun CreateExerciseScreen(
     val formInstrucciones by viewModel.formInstrucciones.collectAsState()
     val formVideoUri by viewModel.formVideoUri.collectAsState()
     val existingVideoUrl by viewModel.existingVideoUrl.collectAsState()
-    
     val scrollState = rememberScrollState()
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
@@ -50,7 +51,7 @@ fun CreateExerciseScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SurfaceColor)
+            .background(Surface)
             .verticalScroll(scrollState)
             .padding(16.dp)
     ) {
@@ -76,26 +77,6 @@ fun CreateExerciseScreen(
             }
         }
         
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // AI Generate Button
-        GlassCard(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PrimaryContainer)
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = "AI Generate", tint = TextPrimary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Generar con IA", color = TextPrimary, fontWeight = FontWeight.Bold)
-            }
-        }
-
         Spacer(modifier = Modifier.height(16.dp))
 
         // Form Fields
@@ -175,7 +156,6 @@ fun CreateExerciseScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Instrucciones", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    BadgePill(text = "Paso a paso", backgroundColor = PrimaryContainer)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -232,9 +212,9 @@ fun CreateExerciseScreen(
 @Composable
 fun darkTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = Primary,
-    unfocusedBorderColor = SurfaceContainerHigh,
+    unfocusedBorderColor = GlassStroke,
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary,
-    focusedContainerColor = SurfaceContainer,
-    unfocusedContainerColor = SurfaceContainer
+    focusedContainerColor = SurfaceContainerHigh,
+    unfocusedContainerColor = Color.White
 )

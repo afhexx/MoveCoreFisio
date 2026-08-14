@@ -8,8 +8,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import com.example.movecorefisio.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,16 +31,23 @@ fun PhysioScaffold(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = SurfaceContainer,
+                drawerContainerColor = Color.White,
                 drawerContentColor = TextPrimary,
                 modifier = Modifier.width(300.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "MoveCoreFisio",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Primary
-                    )
+                    Row {
+                        Text(
+                            text = "MoveCore",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Fisio",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Primary
+                        )
+                    }
                     Text(
                         text = "Panel Clínico",
                         style = MaterialTheme.typography.bodyMedium,
@@ -65,9 +75,9 @@ fun PhysioScaffold(
                             onNavigate(route)
                         },
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = PrimaryContainer,
-                            selectedIconColor = TextPrimary,
-                            selectedTextColor = TextPrimary,
+                            selectedContainerColor = Primary,
+                            selectedIconColor = Color.White,
+                            selectedTextColor = Color.White,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary
                         ),
@@ -98,6 +108,15 @@ fun PhysioScaffold(
         Scaffold(
             topBar = {
                 TopAppBar(
+                    modifier = Modifier.drawBehind {
+                        val strokeWidth = 1.dp.toPx()
+                        drawLine(
+                            color = GlassStroke,
+                            start = Offset(0f, size.height),
+                            end = Offset(size.width, size.height),
+                            strokeWidth = strokeWidth
+                        )
+                    },
                     title = { Text("Panel Clínico", color = TextPrimary) },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -105,7 +124,7 @@ fun PhysioScaffold(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Surface,
+                        containerColor = Color.White,
                         titleContentColor = TextPrimary,
                         navigationIconContentColor = TextPrimary
                     )

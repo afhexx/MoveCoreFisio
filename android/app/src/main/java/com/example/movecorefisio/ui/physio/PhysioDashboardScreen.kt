@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.movecorefisio.ui.components.GlassCard
 import com.example.movecorefisio.ui.components.KpiCard
@@ -63,13 +64,16 @@ fun PhysioDashboardScreen(
             Column {
                 Text(
                     text = "Panel Clínico",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    letterSpacing = (-0.5).sp
                 )
                 Text(
-                    text = "Resumen de actividad diaria y alertas de pacientes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
+                    text = "Gestión de actividad y alertas críticas",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    letterSpacing = 0.5.sp
                 )
             }
 
@@ -84,6 +88,7 @@ fun PhysioDashboardScreen(
                         label = "Pacientes Activos",
                         icon = Icons.Default.Group,
                         iconColor = Primary,
+                        iconBgColor = Teal50,
                         valueColor = TextPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -92,6 +97,7 @@ fun PhysioDashboardScreen(
                         label = "Alertas de Dolor",
                         icon = Icons.Default.Warning,
                         iconColor = Danger,
+                        iconBgColor = Rose50,
                         valueColor = Danger,
                         modifier = Modifier.weight(1f)
                     )
@@ -105,6 +111,7 @@ fun PhysioDashboardScreen(
                         label = "Reportes Hoy",
                         icon = Icons.Default.Description,
                         iconColor = Primary,
+                        iconBgColor = Sky50,
                         valueColor = TextPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -113,6 +120,7 @@ fun PhysioDashboardScreen(
                         label = "Tasa de Revisión",
                         icon = Icons.Default.TaskAlt,
                         iconColor = Success,
+                        iconBgColor = Emerald50,
                         valueColor = Success,
                         modifier = Modifier.weight(1f)
                     )
@@ -266,10 +274,16 @@ fun PhysioDashboardScreen(
                                 "Obesidad", "Bajo Peso" -> Danger
                                 else -> Primary
                             }
+                            val catBg = when (imcCategory) {
+                                "Normal" -> Emerald50
+                                "Sobrepeso" -> Amber50
+                                "Obesidad", "Bajo Peso" -> Rose50
+                                else -> Teal50
+                            }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(catColor.copy(alpha = 0.2f))
+                                    .background(catBg)
                                     .padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
@@ -296,14 +310,14 @@ fun TabItem(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (isSelected) PrimaryContainer else SurfaceContainerHigh)
+            .background(if (isSelected) Primary else SurfaceContainerHigh)
             .padding(vertical = 8.dp)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (isSelected) TextPrimary else TextSecondary,
+            color = if (isSelected) androidx.compose.ui.graphics.Color.White else TextSecondary,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }
@@ -352,21 +366,26 @@ fun ReportItem(
             )
         }
         
-        val evaColor = when {
-            report.nivel <= 3 -> Success
-            report.nivel <= 6 -> Warning
-            else -> Danger
+        val evaBg = when {
+            report.nivel <= 3 -> Teal50
+            report.nivel <= 6 -> Amber50
+            else -> Rose50
+        }
+        val evaText = when {
+            report.nivel <= 3 -> Teal700
+            report.nivel <= 6 -> Amber700
+            else -> Rose700
         }
         
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(evaColor.copy(alpha = 0.2f))
+                .background(evaBg)
                 .padding(horizontal = 12.dp, vertical = 4.dp)
         ) {
             Text(
                 text = "EVA ${report.nivel}",
-                color = evaColor,
+                color = evaText,
                 fontWeight = FontWeight.Bold
             )
         }

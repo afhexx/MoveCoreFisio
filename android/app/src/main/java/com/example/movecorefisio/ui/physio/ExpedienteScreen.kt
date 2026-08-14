@@ -58,7 +58,7 @@ fun ExpedienteScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(SurfaceColor)
+                .background(Surface)
                 .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
@@ -72,7 +72,7 @@ fun ExpedienteScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Gestión clínica y prescripción inteligente",
+                    text = "Gestión clínica y prescripción de rutinas",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -115,10 +115,10 @@ fun ExpedienteScreen(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(SurfaceContainerHigh)
+                                .background(Teal50)
                                 .border(
                                     width = if (isSelected) 3.dp else 0.dp,
-                                    color = if (isSelected) PrimaryContainer else Color.Transparent,
+                                    color = if (isSelected) Primary else Color.Transparent,
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -259,14 +259,14 @@ fun FichaClinicaSection(viewModel: ExpedienteViewModel, patient: Usuario) {
                         GlassButton(
                             text = if (isUpdating) "Actualizando..." else "Actualizar Ficha",
                             onClick = { viewModel.updateFicha() },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         )
                         GlassButton(
                             text = "Imprimir PDF",
                             onClick = {
                                 viewModel.generateSmartRoutine()
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(48.dp),
                             isPrimary = false
                         )
                     }
@@ -312,11 +312,11 @@ fun FichaTextField(
         maxLines = if (singleLine) 1 else lines,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Primary,
-            unfocusedBorderColor = SurfaceContainerHigh,
+            unfocusedBorderColor = GlassStroke,
             focusedTextColor = TextPrimary,
             unfocusedTextColor = TextPrimary,
-            focusedContainerColor = SurfaceContainer,
-            unfocusedContainerColor = SurfaceContainer
+            focusedContainerColor = SurfaceContainerHigh,
+            unfocusedContainerColor = Color.White
         ),
         shape = RoundedCornerShape(8.dp)
     )
@@ -605,11 +605,11 @@ fun NumberField(label: String, value: String, modifier: Modifier = Modifier, onV
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Primary,
-            unfocusedBorderColor = SurfaceContainerHigh,
+            unfocusedBorderColor = GlassStroke,
             focusedTextColor = TextPrimary,
             unfocusedTextColor = TextPrimary,
-            focusedContainerColor = SurfaceContainer,
-            unfocusedContainerColor = SurfaceContainer
+            focusedContainerColor = SurfaceContainerHigh,
+            unfocusedContainerColor = Color.White
         )
     )
 }

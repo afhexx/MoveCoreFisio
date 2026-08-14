@@ -33,18 +33,8 @@ class PhysioDashboardViewModel @Inject constructor(
     val pendingReports: StateFlow<List<RegistroDolorDiario>> = painReportRepository.getAllPendingReports()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    private val allReports: StateFlow<List<RegistroDolorDiario>> = callbackFlow {
-        val listener = db.collection("registro_dolor")
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
-                val reports = snapshot?.toObjects(RegistroDolorDiario::class.java) ?: emptyList()
-                trySend(reports)
-            }
-        awaitClose { listener.remove() }
-    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    private val allReports: StateFlow<List<RegistroDolorDiario>> = painReportRepository.getAllReports()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentUser: StateFlow<Usuario?> = authRepository.authState.flatMapLatest { state ->

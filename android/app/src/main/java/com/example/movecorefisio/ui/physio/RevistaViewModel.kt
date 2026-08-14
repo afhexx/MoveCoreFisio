@@ -49,7 +49,7 @@ class RevistaViewModel @Inject constructor(
     val formContenido = MutableStateFlow("")
     val formPdfUri = MutableStateFlow<Uri?>(null)
     val formPdfName = MutableStateFlow<String?>(null)
-    val formPdfSize = MutableStateFlow<Long?>(null)
+    val formPdfSize = MutableStateFlow<String?>(null)
     val existingPdfUrl = MutableStateFlow<String?>(null)
     
     val isSaving = MutableStateFlow(false)
@@ -76,7 +76,7 @@ class RevistaViewModel @Inject constructor(
         existingPdfUrl.value = article.pdfUrl
         formPdfUri.value = null
         formPdfName.value = article.pdfNombre.takeIf { it.isNotBlank() }
-        formPdfSize.value = article.pdfSize.takeIf { it > 0 }
+        formPdfSize.value = article.pdfSize.takeIf { it.isNotBlank() }
         
         isEditing.value = true
         editingId.value = article.id
@@ -93,7 +93,7 @@ class RevistaViewModel @Inject constructor(
             try {
                 var finalPdfUrl = existingPdfUrl.value ?: ""
                 var finalPdfName = formPdfName.value ?: ""
-                var finalPdfSize = formPdfSize.value ?: 0L
+                var finalPdfSize = formPdfSize.value ?: ""
 
                 val uri = formPdfUri.value
                 if (uri != null) {
@@ -102,7 +102,7 @@ class RevistaViewModel @Inject constructor(
                     ref.putFile(uri).await()
                     finalPdfUrl = ref.downloadUrl.await().toString()
                     finalPdfName = formPdfName.value ?: "Documento"
-                    finalPdfSize = formPdfSize.value ?: 0L
+                    finalPdfSize = formPdfSize.value ?: ""
                 }
 
                 if (isEditing.value) {

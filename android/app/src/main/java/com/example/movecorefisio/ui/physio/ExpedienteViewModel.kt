@@ -318,13 +318,13 @@ class ExpedienteViewModel @Inject constructor(
                 series = 3,
                 reps = 12,
                 descanso = 45,
-                indicaciones = "IA Prescripción: Realizar con control postural constante enfocado en la zona ${ex.zonaAnatomica}."
+                indicaciones = "Rutina sugerida basada en diagnóstico."
             )
         }
 
         _selectedExerciseIds.value = newSelected
         _exerciseConfigs.value = newConfigs
-        _prescriptionMessage.value = "Rutina inteligente generada automáticamente con IA (${matchingExercises.size} ejercicios)"
+        _prescriptionMessage.value = "Rutina inteligente generada automáticamente (${matchingExercises.size} ejercicios)"
     }
 
     fun clearPrescriptionMessage() {

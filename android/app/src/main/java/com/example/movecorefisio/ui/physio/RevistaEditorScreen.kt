@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.movecorefisio.ui.components.GlassButton
 import com.example.movecorefisio.ui.components.GlassCard
@@ -35,6 +37,7 @@ import com.example.movecorefisio.ui.physio.components.PhysioScaffold
 import com.movecare.fisio.model.ArticuloRevista
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.example.movecorefisio.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +55,7 @@ fun RevistaEditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0A0C10))
+                .background(Surface)
         ) {
             if (isFormOpen) {
                 RevistaForm(viewModel)
@@ -85,7 +88,15 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                     val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
                     if (nameIndex >= 0) viewModel.formPdfName.value = cursor.getString(nameIndex)
-                    if (sizeIndex >= 0) viewModel.formPdfSize.value = cursor.getLong(sizeIndex)
+                    if (sizeIndex >= 0) {
+                        val bytes = cursor.getLong(sizeIndex)
+                        val sizeFormatted = if (bytes >= 1024 * 1024) {
+                            String.format(java.util.Locale.US, "%.1f MB", bytes.toDouble() / (1024 * 1024))
+                        } else {
+                            "${bytes / 1024} KB"
+                        }
+                        viewModel.formPdfSize.value = sizeFormatted
+                    }
                 }
             }
         }
@@ -104,13 +115,13 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
                     contentDescription = "Volver",
-                    tint = Color.White
+                    tint = TextPrimary
                 )
             }
             Text(
                 text = if (isEditing) "Editar Documento" else "Nuevo Documento",
                 style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
+                color = TextPrimary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp)
             )
@@ -126,26 +137,26 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                 OutlinedTextField(
                     value = formTitulo,
                     onValueChange = { viewModel.formTitulo.value = it },
-                    label = { Text("Título", color = Color(0xFFA5ADC1)) },
+                    label = { Text("Título", color = TextSecondary) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF5E6C8F),
-                        unfocusedBorderColor = Color(0xFF3E445B)
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = Primary, focusedContainerColor = SurfaceContainerHigh,
+                        unfocusedBorderColor = GlassStroke, unfocusedContainerColor = androidx.compose.ui.graphics.Color.White
                     )
                 )
 
                 OutlinedTextField(
                     value = formAutor,
                     onValueChange = { viewModel.formAutor.value = it },
-                    label = { Text("Autor", color = Color(0xFFA5ADC1)) },
+                    label = { Text("Autor", color = TextSecondary) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF5E6C8F),
-                        unfocusedBorderColor = Color(0xFF3E445B)
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = Primary, focusedContainerColor = SurfaceContainerHigh,
+                        unfocusedBorderColor = GlassStroke, unfocusedContainerColor = androidx.compose.ui.graphics.Color.White
                     )
                 )
 
@@ -158,16 +169,16 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                         value = formCategoria,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Categoría", color = Color(0xFFA5ADC1)) },
+                        label = { Text("Categoría", color = TextSecondary) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor(),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = Color(0xFF5E6C8F),
-                            unfocusedBorderColor = Color(0xFF3E445B)
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = Primary, focusedContainerColor = SurfaceContainerHigh,
+                            unfocusedBorderColor = GlassStroke, unfocusedContainerColor = androidx.compose.ui.graphics.Color.White
                         )
                     )
                     ExposedDropdownMenu(
@@ -189,7 +200,7 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFF3E445B), RoundedCornerShape(8.dp))
+                        .border(1.dp, GlassStroke, RoundedCornerShape(8.dp))
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -197,21 +208,21 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                         Icon(
                             imageVector = Icons.Default.PictureAsPdf,
                             contentDescription = "PDF",
-                            tint = Color(0xFFA5ADC1),
+                            tint = TextSecondary,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         if (formPdfName != null) {
                             Text(
                                 text = formPdfName!!,
-                                color = Color.White,
+                                color = TextPrimary,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                         Button(
                             onClick = { launcher.launch("application/pdf") },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3E445B))
+                            colors = ButtonDefaults.buttonColors(containerColor = GlassStroke)
                         ) {
                             Text("Subir PDF")
                         }
@@ -221,15 +232,15 @@ fun RevistaForm(viewModel: RevistaViewModel) {
                 OutlinedTextField(
                     value = formContenido,
                     onValueChange = { viewModel.formContenido.value = it },
-                    label = { Text("Contenido / Resumen", color = Color(0xFFA5ADC1)) },
+                    label = { Text("Contenido / Resumen", color = TextSecondary) },
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 6,
-                    maxLines = 6,
+                    minLines = 8,
+                    maxLines = 12,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF5E6C8F),
-                        unfocusedBorderColor = Color(0xFF3E445B)
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = Primary, focusedContainerColor = SurfaceContainerHigh,
+                        unfocusedBorderColor = GlassStroke, unfocusedContainerColor = androidx.compose.ui.graphics.Color.White
                     )
                 )
 
@@ -274,22 +285,22 @@ fun RevistaList(viewModel: RevistaViewModel) {
             Icon(
                 imageVector = Icons.Default.Article,
                 contentDescription = "Revista",
-                tint = Color.White,
+                tint = TextPrimary,
                 modifier = Modifier.size(32.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Editor de Revista",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White,
+                color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.weight(1f))
             FilledIconButton(
                 onClick = { viewModel.openCreateForm() },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF5E6C8F))
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Primary)
             ) {
-                Text("+", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("+", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
             }
         }
 
@@ -298,16 +309,14 @@ fun RevistaList(viewModel: RevistaViewModel) {
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { viewModel.searchQuery.value = it },
-            placeholder = { Text("Buscar artículos por título...", color = Color(0xFFA5ADC1)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar", tint = Color(0xFFA5ADC1)) },
+            placeholder = { Text("Buscar artículos por título...", color = TextSecondary) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar", tint = TextSecondary) },
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFF5E6C8F),
-                unfocusedBorderColor = Color(0xFF3E445B),
-                focusedContainerColor = Color(0xFF141820),
-                unfocusedContainerColor = Color(0xFF141820)
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedBorderColor = Primary, focusedContainerColor = SurfaceContainerHigh,
+                unfocusedBorderColor = GlassStroke, unfocusedContainerColor = androidx.compose.ui.graphics.Color.White
             ),
             shape = RoundedCornerShape(12.dp)
         )
@@ -322,10 +331,10 @@ fun RevistaList(viewModel: RevistaViewModel) {
                 FilterChip(
                     selected = selectedCategory == null || selectedCategory == "Todos",
                     onClick = { viewModel.selectedCategory.value = "Todos" },
-                    label = { Text("Todos", color = Color.White) },
+                    label = { Text("Todos", color = TextPrimary) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF5E6C8F),
-                        containerColor = Color(0xFF1E2430)
+                        selectedContainerColor = Primary,
+                        containerColor = SurfaceContainerHigh
                     )
                 )
             }
@@ -333,10 +342,10 @@ fun RevistaList(viewModel: RevistaViewModel) {
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { viewModel.selectedCategory.value = category },
-                    label = { Text(category, color = Color.White) },
+                    label = { Text(category, color = TextPrimary) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF5E6C8F),
-                        containerColor = Color(0xFF1E2430)
+                        selectedContainerColor = Primary,
+                        containerColor = SurfaceContainerHigh
                     )
                 )
             }
@@ -359,7 +368,11 @@ fun RevistaList(viewModel: RevistaViewModel) {
 fun ArticleCard(article: ArticuloRevista, viewModel: RevistaViewModel) {
     val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
 
-    GlassCard {
+    GlassCard(
+        modifier = Modifier
+            .background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(16.dp))
+            .border(1.dp, GlassStroke, RoundedCornerShape(16.dp))
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -371,21 +384,21 @@ fun ArticleCard(article: ArticuloRevista, viewModel: RevistaViewModel) {
             ) {
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF3E445B), RoundedCornerShape(16.dp))
+                        .background(Sky50, RoundedCornerShape(16.dp))
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = article.categoria,
-                        color = Color.White,
+                        color = Sky600,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = { viewModel.openEditForm(article) }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = Color(0xFFA5ADC1))
+                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = TextSecondary)
                 }
                 IconButton(onClick = { viewModel.deleteArticle(article.id) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFEF4444))
+                    Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Danger)
                 }
             }
 
@@ -395,7 +408,7 @@ fun ArticleCard(article: ArticuloRevista, viewModel: RevistaViewModel) {
                 text = article.titulo,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = TextPrimary
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -403,7 +416,7 @@ fun ArticleCard(article: ArticuloRevista, viewModel: RevistaViewModel) {
             Text(
                 text = article.contenido,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFA5ADC1),
+                color = TextSecondary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -417,26 +430,26 @@ fun ArticleCard(article: ArticuloRevista, viewModel: RevistaViewModel) {
                 Text(
                     text = "${article.autor} • ${dateFormat.format(article.fechaPublicacion.toDate())}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFA5ADC1)
+                    color = TextSecondary
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (article.pdfUrl.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(Color(0xFF1E2430), RoundedCornerShape(8.dp))
+                            .background(SurfaceContainerHigh, RoundedCornerShape(8.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.PictureAsPdf,
                             contentDescription = "PDF",
-                            tint = Color(0xFFEF4444),
+                            tint = Danger,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "PDF",
-                            color = Color(0xFFA5ADC1),
+                            color = TextSecondary,
                             style = MaterialTheme.typography.labelSmall
                         )
                     }

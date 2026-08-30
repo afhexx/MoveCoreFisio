@@ -441,7 +441,7 @@ const AdminRoutineAssigner: React.FC = () => {
           'Nueva Rutina Asignada 🩺',
           `Tu fisioterapeuta ha asignado ${selectedExercises.size} nuevo(s) ejercicio(s) para tu plan de rehabilitación.`,
           'rutina',
-          '/dashboard'
+          '/paciente/dashboard'
         );
       } catch (notifErr) {
         console.warn('Error enviando notificación al paciente:', notifErr);

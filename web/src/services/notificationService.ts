@@ -189,7 +189,7 @@ export const verificarAlertasAutomaticasPaciente = async (
           '¡Tu racha está en peligro! 🔥',
           `Tienes ${ejerciciosDeHoyTotal - ejerciciosDeHoyCompletados} ejercicios pendientes hoy. ¡Completalos antes de medianoche para mantener tu racha de ${usuario.racha_ejercicios} días!`,
           'racha',
-          '/dashboard'
+          '/paciente/dashboard'
         );
         localStorage.setItem(keyStorage, 'true');
       }
@@ -205,7 +205,7 @@ export const verificarAlertasAutomaticasPaciente = async (
         '¿Cómo evoluciona tu molestia hoy? 📈',
         'Recuerda registrar tu nivel de dolor del día para que tu fisioterapeuta pueda dar seguimiento a tu evolución.',
         'dolor',
-        '/dashboard'
+        '/paciente/dashboard'
       );
       localStorage.setItem(keyStorageDolor, 'true');
     }

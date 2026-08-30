@@ -542,12 +542,12 @@ const PatientCompleteProfile: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 text-xs">
-                {/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~]/.test(newPassword) ? (
+                {/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/.test(newPassword) ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 ) : (
                   <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 )}
-                <span className={/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~]/.test(newPassword) ? 'text-emerald-700 font-bold' : 'text-slate-500'}>
+                <span className={/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/.test(newPassword) ? 'text-emerald-700 font-bold' : 'text-slate-500'}>
                   Al menos un carácter especial (ej: @, #, $, !, %, *)
                 </span>
               </div>

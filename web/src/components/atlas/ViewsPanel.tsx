@@ -23,9 +23,10 @@ const ViewsPanel: React.FC<ViewsPanelProps> = ({
   onSelectRegion,
   activeRegionId,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   if (!isOpen) return null;
 
-  const [isExpanded, setIsExpanded] = useState(false);
   const visibleRegions = isExpanded ? regions : regions.slice(0, 7);
 
   return (

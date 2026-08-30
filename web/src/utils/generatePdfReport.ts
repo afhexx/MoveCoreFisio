@@ -565,7 +565,7 @@ export async function generatePdfReport(params: PdfReportParams): Promise<void> 
      GUARDAR ARCHIVO
      ══════════════════════════════════════════════════════════════════════ */
 
-  const nombreLimpio = paciente.nombre.replace(/\s+/g, '_');
+  const nombreLimpio = (paciente?.nombre || 'Paciente').trim().replace(/\s+/g, '_');
   const nombreArchivo = `epicrisis_${nombreLimpio}_${fechaArchivo()}.pdf`;
 
   doc.save(nombreArchivo);

@@ -220,7 +220,7 @@ export function validarContrasenaSegura(password: string): ValidationResult {
     return { isValid: false, error: 'La contraseña debe contener al menos una letra.' };
   }
 
-  const tieneEspecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~]/.test(password);
+  const tieneEspecial = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/.test(password);
   if (!tieneEspecial) {
     return {
       isValid: false,

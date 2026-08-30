@@ -1,0 +1,78 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Estructura de Paquetes Android" id="struct">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="620" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="root" value="android/app/src/main/java/" style="rounded=1;arcSize=12;fillColor=#F5F5F5;strokeColor=#BBBBBB;fontSize=11;fontStyle=1;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="370" y="20" width="270" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="model" value="&lt;b&gt;com.movecare.fisio.model (Modelos Firestore)&lt;/b&gt;&lt;br&gt;• Usuario.kt&lt;br&gt;• Ejercicio.kt&lt;br&gt;• ProgresoPaciente.kt&lt;br&gt;• ArticuloRevista.kt" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="10" y="120" width="290" height="120" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="mainpkg" value="com.example.movecorefisio" style="rounded=1;arcSize=12;fillColor=#F5F5F5;strokeColor=#BBBBBB;fontSize=11;fontStyle=1;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="410" y="120" width="230" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="di" value="&lt;b&gt;di/&lt;/b&gt;&lt;br&gt;• AppModule.kt (Proveedores Hilt)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="100" y="260" width="240" height="55" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="repo" value="&lt;b&gt;data/repository/&lt;/b&gt;&lt;br&gt;• AuthRepository.kt&lt;br&gt;• UserRepository.kt&lt;br&gt;• ExerciseRepository.kt&lt;br&gt;• ProgressRepository.kt&lt;br&gt;• PainReportRepository.kt&lt;br&gt;• PreconsultaRepository.kt&lt;br&gt;• ArticleRepository.kt" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="370" y="260" width="260" height="180" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="ui" value="ui/" style="rounded=1;arcSize=12;fillColor=#F5F5F5;strokeColor=#BBBBBB;fontSize=11;fontStyle=1;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="670" y="260" width="60" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="theme" value="theme/ (Estilos &amp; Glassmorphism)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="400" width="270" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="nav" value="navigation/ (AppNavigation.kt)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="500" width="230" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="comp" value="&lt;b&gt;components/&lt;/b&gt;&lt;br&gt;• EvaPainSlider.kt&lt;br&gt;• AnatomicalZoneSelector.kt" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="600" y="380" width="210" height="75" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="screens" value="&lt;b&gt;screens/&lt;/b&gt;&lt;br&gt;• auth/ (LoginScreen, RegisterScreen)&lt;br&gt;• patient/ (PatientDashboardScreen, WorkoutSessionScreen)&lt;br&gt;• physio/ (PhysioDashboardScreen, PatientExpedienteScreen)&lt;br&gt;• ai/ (BobbyIAService.kt, BobbyIABotScreen.kt)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="770" y="260" width="340" height="120" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="root" target="model" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="root" target="mainpkg" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="mainpkg" target="di" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="mainpkg" target="repo" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="mainpkg" target="ui" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="di" target="theme" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="repo" target="nav" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="ui" target="comp" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" style="rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#999999;" edge="1" source="ui" target="screens" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,32 @@
+graph TD
+    Root["android/app/src/main/java/"]
+
+    Model["com.movecare.fisio.model (Modelos Firestore)<br/>• Usuario.kt<br/>• Ejercicio.kt<br/>• ProgresoPaciente.kt<br/>• ArticuloRevista.kt"]
+    MainPkg["com.example.movecorefisio"]
+
+    DI["di/<br/>• AppModule.kt (Proveedores Hilt)"]
+    Theme["theme/ (Estilos & Glassmorphism)"]
+
+    Repo["data/repository/<br/>• AuthRepository.kt<br/>• UserRepository.kt<br/>• ExerciseRepository.kt<br/>• ProgressRepository.kt<br/>• PainReportRepository.kt<br/>• PreconsultaRepository.kt<br/>• ArticleRepository.kt"]
+    Nav["navigation/ (AppNavigation.kt)"]
+
+    UI["ui/"]
+    Comp["components/<br/>• EvaPainSlider.kt<br/>• AnatomicalZoneSelector.kt"]
+    Screens["screens/<br/>• auth/ (LoginScreen, RegisterScreen)<br/>• patient/ (PatientDashboardScreen, WorkoutSessionScreen)<br/>• physio/ (PhysioDashboardScreen, PatientExpedienteScreen)<br/>• ai/ (BobbyIAService.kt, BobbyIABotScreen.kt)"]
+
+    %% Conexiones raiz
+    Root --> Model
+    Root --> MainPkg
+
+    %% Ramas de paquete principal
+    MainPkg --> DI
+    MainPkg --> Repo
+    MainPkg --> UI
+
+    %% Sub-ramas DI y Repository
+    DI --> Theme
+    Repo --> Nav
+
+    %% Sub-ramas UI
+    UI --> Comp
+    UI --> Screens

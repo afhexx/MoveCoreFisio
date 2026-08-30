@@ -1,0 +1,75 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Arquitectura del Sistema" id="arch">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="500" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="c_web" value="Plataforma Web (React 18 + TypeScript)" style="swimlane;startSize=28;rounded=1;arcSize=8;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontStyle=1;fontSize=11;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="460" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="w1" value="AnatomyAtlas.tsx / PublicExercises.tsx" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_web">
+          <mxGeometry x="15" y="42" width="210" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="w2" value="AdminDashboard.tsx / AdminExercises.tsx" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_web">
+          <mxGeometry x="235" y="42" width="210" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c_and" value="App Nativa Android (Kotlin + Jetpack Compose)" style="swimlane;startSize=28;rounded=1;arcSize=8;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontStyle=1;fontSize=11;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="520" y="20" width="500" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="a1" value="PatientDashboardScreen.kt / WorkoutSessionScreen.kt" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_and">
+          <mxGeometry x="15" y="42" width="280" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" value="BobbyIABotScreen.kt (Chatbot IA)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_and">
+          <mxGeometry x="310" y="42" width="175" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c_fb" value="Firebase BaaS Services" style="swimlane;startSize=28;rounded=1;arcSize=8;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontStyle=1;fontSize=11;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="290" width="690" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="f1" value="Cloud Firestore (Base NoSQL en Tiempo Real)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_fb">
+          <mxGeometry x="15" y="42" width="260" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="f2" value="Firebase Authentication (RBAC)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_fb">
+          <mxGeometry x="290" y="42" width="175" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="f3" value="Cloud Storage (Videos MP4)" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_fb">
+          <mxGeometry x="480" y="42" width="195" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c_ia" value="Servicio de IA" style="swimlane;startSize=28;rounded=1;arcSize=8;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontStyle=1;fontSize=11;fontColor=#333333;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="760" y="290" width="260" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="ia1" value="Google Gemini 3.5 Flash API" style="rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#BBBBBB;fontSize=10;fontColor=#444444;whiteSpace=wrap;html=1;" vertex="1" parent="c_ia">
+          <mxGeometry x="30" y="42" width="200" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" value="getDocs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="w1" target="f1" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="onSnapshot" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="w2" target="f1" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="w2" target="f2" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" value="uploadBytes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="w2" target="f3" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" value="onSnapshot" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="a1" target="f1" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="a1" target="f2" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" value="ExoPlayer" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="a1" target="f3" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="SDK Generativo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=9;fontColor=#555555;strokeColor=#999999;labelBackgroundColor=#FFFFFF;" edge="1" source="a2" target="ia1" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

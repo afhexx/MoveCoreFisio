@@ -28,7 +28,7 @@ interface Articulo {
 }
 
 const AdminRevista: React.FC = () => {
-  const { } = useAuth();
+  const { userProfile } = useAuth();
   const [articles, setArticles] = useState<Articulo[]>([]);
   const [filteredArticles, setFilteredArticles] = useState<Articulo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +107,7 @@ const AdminRevista: React.FC = () => {
   const openCreateModal = () => {
     setEditingId(null);
     setTitle('');
-    setAuthor('');
+    setAuthor(userProfile?.nombre || '');
     setCategory('prevencion');
     setContent('');
     setPdfFile(null);

@@ -19,6 +19,14 @@ const PublicExercises: React.FC = () => {
   const [activeZone, setActiveZone] = useState<string>(regionId || 'todos');
 
   useEffect(() => {
+    if (regionId) {
+      setActiveZone(regionId);
+    } else {
+      setActiveZone('todos');
+    }
+  }, [regionId]);
+
+  useEffect(() => {
     const fetchExercisesData = async () => {
       setLoading(true);
       try {
@@ -194,7 +202,7 @@ const getYouTubeEmbedUrl = (url?: string) => {
   if (!url || typeof url !== 'string') return null;
   try {
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
-      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
+      const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
       const match = url.match(regExp);
       if (match && match[2].length === 11) {
         return `https://www.youtube.com/embed/${match[2]}`;

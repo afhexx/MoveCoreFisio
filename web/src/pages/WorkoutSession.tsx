@@ -63,7 +63,7 @@ const WorkoutSession: React.FC = () => {
     if (!url || typeof url !== 'string') return null;
     try {
       if (url.includes('youtube.com') || url.includes('youtu.be')) {
-        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
+        const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
         const match = url.match(regExp);
         if (match && match[2].length === 11) {
           return `https://www.youtube.com/embed/${match[2]}?autoplay=1`;
@@ -270,6 +270,37 @@ const WorkoutSession: React.FC = () => {
         setRestTimer(10); // 10 segundos para prepararse para el siguiente ejercicio
       } else {
         setPhase('FINISHED');
+        // Actualizar racha del usuario en Firestore al completar toda la rutina
+        if (userProfile?.id) {
+          try {
+            const userRef = doc(db, 'usuarios', userProfile.id);
+            const ahora = new Date();
+            const ultimaRacha = userProfile.ultima_racha_fecha?.toDate ? userProfile.ultima_racha_fecha.toDate() : null;
+            let nuevaRacha = (userProfile.racha_ejercicios || 0) + 1;
+
+            if (ultimaRacha) {
+              const ayer = new Date(ahora);
+              ayer.setDate(ayer.getDate() - 1);
+              const mismaFecha = ultimaRacha.toDateString() === ahora.toDateString();
+              const esAyer = ultimaRacha.toDateString() === ayer.toDateString();
+
+              if (mismaFecha) {
+                nuevaRacha = userProfile.racha_ejercicios || 1;
+              } else if (esAyer) {
+                nuevaRacha = (userProfile.racha_ejercicios || 0) + 1;
+              } else {
+                nuevaRacha = 1;
+              }
+            }
+
+            updateDoc(userRef, {
+              racha_ejercicios: nuevaRacha,
+              ultima_racha_fecha: Timestamp.now()
+            }).catch(e => console.warn('Error guardando racha:', e));
+          } catch (rachaErr) {
+            console.warn('Error al calcular racha:', rachaErr);
+          }
+        }
       }
     }
   };

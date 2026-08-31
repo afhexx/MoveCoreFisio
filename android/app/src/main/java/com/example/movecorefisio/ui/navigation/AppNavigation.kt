@@ -22,6 +22,7 @@ import com.example.movecorefisio.ui.physio.ExerciseManagerScreen
 import com.example.movecorefisio.ui.physio.CreateExerciseScreen
 import com.example.movecorefisio.ui.physio.RevistaEditorScreen
 import com.example.movecorefisio.ui.patient.PatientDashboardScreen
+import com.example.movecorefisio.ui.patient.PatientNotificationsScreen
 import com.example.movecorefisio.ui.patient.PatientRoutineScreen
 import com.example.movecorefisio.ui.patient.PatientProgressScreen
 import com.example.movecorefisio.ui.patient.PatientProfileScreen
@@ -40,6 +41,7 @@ sealed class Screen(val route: String) {
     object PatientProfile : Screen("patient/profile")
     object PatientOnboarding : Screen("patient/onboarding")
     object PatientCompleteProfile : Screen("patient/complete-profile")
+    object PatientNotifications : Screen("patient/notifications")
     object PatientWorkout : Screen("patient/workout/{progressIds}") {
         fun createRoute(progressIds: String) = "patient/workout/$progressIds"
     }
@@ -134,6 +136,9 @@ fun AppNavigation(
                 onNavigateToRevista = {
                     navController.navigate(Screen.PatientRevista.route)
                 },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.PatientNotifications.route)
+                },
                 onSignOut = {
                     authViewModel.signOut()
                 }
@@ -152,6 +157,9 @@ fun AppNavigation(
                         PatientTab.PROFILE -> navController.navigate(Screen.PatientProfile.route)
                     }
                 },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.PatientNotifications.route)
+                },
                 onSignOut = { authViewModel.signOut() }
             )
         }
@@ -165,6 +173,9 @@ fun AppNavigation(
                         PatientTab.PROFILE -> navController.navigate(Screen.PatientProfile.route)
                     }
                 },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.PatientNotifications.route)
+                },
                 onSignOut = { authViewModel.signOut() }
             )
         }
@@ -177,6 +188,9 @@ fun AppNavigation(
                         PatientTab.PROGRESS -> navController.navigate(Screen.PatientProgress.route)
                         PatientTab.PROFILE -> { /* Already here */ }
                     }
+                },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.PatientNotifications.route)
                 },
                 onSignOut = { authViewModel.signOut() }
             )
@@ -199,6 +213,11 @@ fun AppNavigation(
         }
         composable(Screen.PatientRevista.route) {
             PatientRevistaScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Screen.PatientNotifications.route) {
+            PatientNotificationsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

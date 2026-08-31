@@ -32,14 +32,18 @@ import com.movecare.fisio.model.ProgresoPaciente
 fun PatientRoutineScreen(
     onStartWorkout: (String) -> Unit,
     onTabSelected: (PatientTab) -> Unit,
+    onNavigateToNotifications: () -> Unit = {},
     onSignOut: () -> Unit,
     viewModel: PatientDashboardViewModel = hiltViewModel()
 ) {
     val routineItems by viewModel.routineWithDetails.collectAsState(initial = emptyList())
+    val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsState()
 
     PatientScaffold(
         selectedTab = PatientTab.ROUTINE,
         onTabSelected = onTabSelected,
+        notificationCount = unreadNotificationCount,
+        onNotificationsClick = onNavigateToNotifications,
         onSignOut = onSignOut
     ) { paddingValues ->
         Column(

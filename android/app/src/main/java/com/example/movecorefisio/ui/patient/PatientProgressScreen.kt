@@ -21,16 +21,28 @@ import com.example.movecorefisio.ui.patient.components.PatientScaffold
 import com.example.movecorefisio.ui.patient.components.PatientTab
 
 import com.example.movecorefisio.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun PatientProgressScreen(
     onTabSelected: (PatientTab) -> Unit,
+    onNavigateToNotifications: () -> Unit = {},
     onSignOut: () -> Unit,
     viewModel: PatientDashboardViewModel = hiltViewModel()
 ) {
+    val painReports by viewModel.painReports.collectAsState()
+    val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsState()
+    val assignedCount by viewModel.assignedCount.collectAsState()
+    val completedCount by viewModel.completedCount.collectAsState()
+    val adherencePercent by viewModel.adherencePercent.collectAsState()
+    val weeklyActivity by viewModel.weeklyActivity.collectAsState()
+
     PatientScaffold(
         selectedTab = PatientTab.PROGRESS,
         onTabSelected = onTabSelected,
+        notificationCount = unreadNotificationCount,
+        onNotificationsClick = onNavigateToNotifications,
         onSignOut = onSignOut
     ) { paddingValues ->
                 Column(
@@ -57,7 +69,7 @@ fun PatientProgressScreen(
                 )
             }
 
-            // 2. Adherence Analytics Section
+            // 2. Adherence Analytics Section (Datos Reales de Ejercicios)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -73,11 +85,11 @@ fun PatientProgressScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Progreso global", color = TextSecondary)
-                        Text("85%", color = Success, fontWeight = FontWeight.Bold)
+                        Text("$adherencePercent%", color = Success, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     LinearProgressIndicator(
-                        progress = { 0.85f },
+                        progress = { if (assignedCount > 0) completedCount.toFloat() / assignedCount.toFloat() else 0f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -91,58 +103,85 @@ fun PatientProgressScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Completados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            Text("102", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Ejercicios Completados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text(completedCount.toString(), color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Asignados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            Text("120", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Ejercicios Asignados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text(assignedCount.toString(), color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            // 3. Weekly Activity Chart
+            // 3. Actividad Semanal (Formato Vertical Dinámico Día por Día)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Actividad Semanal",
-                        color = TextPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
-                    val heights = listOf(0.8f, 1f, 0.6f, 0.9f, 0.5f, 0.2f, 0f)
-                    
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        days.forEachIndexed { index, day ->
-                            val heightFraction by animateFloatAsState(targetValue = heights[index], label = "")
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Bottom,
-                                modifier = Modifier.fillMaxHeight()
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "Actividad Semanal",
+                            color = TextPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Cumplimiento de ejercicios de la semana actual",
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    val displayDays = if (weeklyActivity.isNotEmpty()) {
+                        weeklyActivity
+                    } else {
+                        listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo").map {
+                            PatientDashboardViewModel.DayActivity(it, 0f, 0, 0, 0)
+                        }
+                    }
+
+                    displayDays.forEach { dayActivity ->
+                        val animatedProgress by animateFloatAsState(targetValue = dayActivity.progress, label = "")
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .fillMaxHeight(heightFraction.coerceAtLeast(0.01f))
-                                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                        .background(if (heightFraction > 0.1f) Primary else SurfaceContainerHigh)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = day,
-                                    color = TextSecondary,
-                                    style = MaterialTheme.typography.labelSmall
+                                    text = dayActivity.dayName,
+                                    color = TextPrimary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                val statusText = when {
+                                    dayActivity.totalCount == 0 -> "Sin actividad"
+                                    dayActivity.percent == 100 -> "100% (Completado)"
+                                    else -> "${dayActivity.percent}% (${dayActivity.completedCount}/${dayActivity.totalCount})"
+                                }
+                                Text(
+                                    text = statusText,
+                                    color = if (dayActivity.percent >= 80) Success else if (dayActivity.percent > 0) Primary else TextSecondary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
+
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = if (dayActivity.percent >= 80) Success else Primary,
+                                trackColor = SurfaceContainerHigh
+                            )
                         }
                     }
                 }
@@ -152,64 +191,75 @@ fun PatientProgressScreen(
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Historial de Dolor (EVA)",
+                        text = "Mi Cuerpo en Recuperación — Historial EVA",
                         color = TextPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     
-                    val reports = listOf(
-                        PainReport("10 Oct", "Rodilla Izquierda", 7, Rose50, Rose700),
-                        PainReport("08 Oct", "Rodilla Izquierda", 8, Rose50, Rose700),
-                        PainReport("05 Oct", "Rodilla Izquierda", 6, Amber50, Amber700)
-                    )
-
-                    reports.forEach { report ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(text = report.date, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                Spacer(modifier = Modifier.height(4.dp))
+                    val sortedReports = painReports.sortedByDescending { it.fecha }
+                    
+                    if (sortedReports.isEmpty()) {
+                        Text(
+                            text = "No hay registros de dolor aún.",
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("es"))
+                        sortedReports.forEachIndexed { index, report ->
+                            val formattedDate = report.fecha?.toDate()?.let { dateFormat.format(it) } ?: report.fechaStr
+                            
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Ordinal number badge
                                 Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(SurfaceContainerHigh)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.size(32.dp).background(Primary.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center
                                 ) {
+                                    Text("${index + 1}°", color = Primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                // Date + Zone
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = report.zone,
-                                        color = TextPrimary,
+                                        text = formattedDate,
+                                        color = TextSecondary,
                                         style = MaterialTheme.typography.bodySmall
                                     )
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    color = report.bg,
-                                    shape = RoundedCornerShape(16.dp)
-                                ) {
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "EVA: ${report.eva}",
-                                        color = report.textCol,
+                                        text = report.zona.replaceFirstChar { it.uppercase() },
+                                        color = TextPrimary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                // EVA Badge
+                                val (chipBg, chipText) = when {
+                                    report.nivel <= 3 -> Teal50 to Teal700
+                                    report.nivel <= 6 -> Amber50 to Amber700
+                                    else -> Rose50 to Rose700
+                                }
+                                Surface(shape = RoundedCornerShape(16.dp), color = chipBg) {
+                                    Text(
+                                        text = "EVA: ${report.nivel}",
+                                        color = chipText,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                        style = MaterialTheme.typography.titleMedium
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 }
                             }
+                            HorizontalDivider(color = SurfaceContainerHigh, modifier = Modifier.padding(vertical = 4.dp))
                         }
-                        HorizontalDivider(color = SurfaceContainerHigh, modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }
             }
         }
     }
 }
-
-private data class PainReport(val date: String, val zone: String, val eva: Int, val bg: Color, val textCol: Color)

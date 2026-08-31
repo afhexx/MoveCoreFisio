@@ -48,6 +48,7 @@ fun PatientDashboardScreen(
     onNavigateToProfile: () -> Unit,
     onNavigateToRevista: () -> Unit = {},
     onNavigateToBobbyIA: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onSignOut: () -> Unit,
     viewModel: PatientDashboardViewModel = hiltViewModel()
 ) {
@@ -60,6 +61,7 @@ fun PatientDashboardScreen(
     val painLevel by viewModel.painLevel.collectAsState()
     val selectedPainZone by viewModel.selectedPainZone.collectAsState()
     val reportMessage by viewModel.reportMessage.collectAsState()
+    val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsState()
 
     PatientScaffold(
         selectedTab = PatientTab.HOME,
@@ -71,6 +73,8 @@ fun PatientDashboardScreen(
                 PatientTab.PROFILE -> onNavigateToProfile()
             }
         },
+        notificationCount = unreadNotificationCount,
+        onNotificationsClick = onNavigateToNotifications,
         onSignOut = {
             viewModel.signOut()
             onSignOut()
@@ -272,56 +276,7 @@ fun PatientDashboardScreen(
                     }
                 }
             }
-
-            // 5. Mi Cuerpo en Recuperación Card (GlassCard)
-            GlassCard {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Text(
-                        text = "Mi Cuerpo en Recuperación",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        activePainZones.forEach { (zone, nivel) ->
-                            val (chipBg, chipText) = when {
-                                nivel <= 3 -> Teal50 to Teal700
-                                nivel <= 6 -> Amber50 to Amber700
-                                else -> Rose50 to Rose700
-                            }
-                            
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = chipBg
-                            ) {
-                                Text(
-                                    text = "$zone (EVA $nivel)",
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    color = chipText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                    if (activePainZones.isEmpty()) {
-                        Text(
-                            text = "No hay zonas de dolor registradas recientemente.",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            }
+            // Sección "Mi Cuerpo en Recuperación" movida a PatientProgressScreen
         }
     }
 }

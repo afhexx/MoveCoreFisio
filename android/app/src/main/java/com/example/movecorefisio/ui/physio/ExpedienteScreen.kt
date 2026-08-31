@@ -35,6 +35,9 @@ import com.movecare.fisio.model.Usuario
 import com.movecare.fisio.model.Ejercicio
 import com.movecare.fisio.model.ProgresoPaciente
 import com.movecare.fisio.model.RegistroDolorDiario
+import java.text.SimpleDateFormat
+import java.util.Locale
+import androidx.compose.animation.core.animateFloatAsState
 
 import com.example.movecorefisio.ui.theme.*
 
@@ -153,9 +156,18 @@ fun ExpedienteScreen(
 @Composable
 fun FichaClinicaSection(viewModel: ExpedienteViewModel, patient: Usuario) {
     var isExpanded by remember { mutableStateOf(false) }
+    var showNotifDialog by remember { mutableStateOf(false) }
     val fichaFields by viewModel.fichaFields.collectAsState()
     val fichaMessage by viewModel.fichaMessage.collectAsState()
     val isUpdating by viewModel.isUpdatingFicha.collectAsState()
+
+    if (showNotifDialog) {
+        SendNotificationDialog(
+            patient = patient,
+            viewModel = viewModel,
+            onDismiss = { showNotifDialog = false }
+        )
+    }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth()
@@ -188,44 +200,123 @@ fun FichaClinicaSection(viewModel: ExpedienteViewModel, patient: Usuario) {
                 }
             }
 
-            // Patient Info Header
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = patient.nombre,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    color = SurfaceContainerHigh,
-                    shape = RoundedCornerShape(16.dp),
-                ) {
+            // Patient Info Header with Send Notification Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ID: ${patient.cedula ?: "N/A"}",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.labelSmall
+                        text = patient.nombre,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Surface(
+                        color = SurfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Text(
+                            text = "ID: ${patient.cedula ?: "N/A"}",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Teal50,
+                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.3f)),
+                    modifier = Modifier.clickable { showNotifDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = "Enviar Notificación",
+                            tint = Primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Notificar",
+                            color = Primary,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            // Stats Grid
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val weight = patient.peso
-                val height = patient.estatura
-                val imc = if (height > 0) weight / (height * height) else 0.0
-                val imcColor = when {
-                    imc < 18.5 -> Warning
-                    imc < 25.0 -> Success
-                    imc < 30.0 -> Warning
-                    else -> Danger
-                }
+            // Stats Grid (Formato limpio 2x2 + Card de IMC)
+            val weight = patient.peso
+            val rawHeight = patient.estatura
+            val heightInM = if (rawHeight > 3.0) rawHeight / 100.0 else rawHeight
+            val imc = if (heightInM > 0 && weight > 0) weight / (heightInM * heightInM) else 0.0
+            val formattedHeight = if (rawHeight > 0) {
+                if (rawHeight > 3.0) "${String.format(Locale.getDefault(), "%.2f", rawHeight / 100.0)} m" else "${rawHeight} m"
+            } else "N/A"
+            val formattedWeight = if (weight > 0) "${weight} kg" else "N/A"
+            val formattedSex = patient.sexo?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } ?: "N/A"
+            val formattedAge = if ((patient.edad ?: 0) > 0) "${patient.edad} años" else "N/A"
 
-                StatBox("Edad", "${patient.edad ?: 0} años", Modifier.weight(1f))
-                StatBox("Sexo", patient.sexo ?: "N/A", Modifier.weight(1f))
-                StatBox("Peso / Est.", "${weight}kg / ${height}m", Modifier.weight(1f))
-                StatBox("IMC", String.format("%.1f", imc), Modifier.weight(1f), valueColor = imcColor)
+            val (imcColor, imcBg, imcLabel) = when {
+                imc <= 0.0 -> Triple(TextSecondary, SurfaceContainerHigh, "")
+                imc < 18.5 -> Triple(Warning, Amber50, "Bajo Peso")
+                imc < 25.0 -> Triple(Success, Emerald50, "Normal")
+                imc < 30.0 -> Triple(Warning, Amber50, "Sobrepeso")
+                else -> Triple(Danger, Rose50, "Obesidad")
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatBox("Edad", formattedAge, Modifier.weight(1f))
+                    StatBox("Sexo", formattedSex, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatBox("Peso", formattedWeight, Modifier.weight(1f))
+                    StatBox("Estatura", formattedHeight, Modifier.weight(1f))
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SurfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Índice de Masa Corporal (IMC)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(
+                                text = if (imc > 0) String.format(Locale.getDefault(), "%.1f", imc) else "No calculado",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (imc > 0) imcColor else TextPrimary
+                            )
+                        }
+                        if (imcLabel.isNotBlank()) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = imcBg) {
+                                Text(
+                                    text = imcLabel,
+                                    color = imcColor,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             if (isExpanded) {
@@ -327,7 +418,7 @@ fun EvolucionSection(viewModel: ExpedienteViewModel, patient: Usuario) {
     val assigned by viewModel.assignedCount.collectAsState()
     val completed by viewModel.completedCount.collectAsState()
     val adherence by viewModel.adherencePercent.collectAsState()
-    val weeklyData by viewModel.weeklyData.collectAsState()
+    val weeklyActivity by viewModel.weeklyActivity.collectAsState()
     val painHistory by viewModel.patientPainHistory.collectAsState()
 
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -342,9 +433,10 @@ fun EvolucionSection(viewModel: ExpedienteViewModel, patient: Usuario) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Evolución",
+                    text = "Evolución y Desempeño",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
                 )
                 Surface(
                     color = SurfaceContainerHigh,
@@ -356,7 +448,7 @@ fun EvolucionSection(viewModel: ExpedienteViewModel, patient: Usuario) {
                     ) {
                         Icon(Icons.Default.Whatshot, contentDescription = "Racha", tint = Warning, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("${patient.rachaEjercicios} días", color = TextPrimary, style = MaterialTheme.typography.labelSmall)
+                        Text("${patient.rachaEjercicios} días", color = TextPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -369,56 +461,138 @@ fun EvolucionSection(viewModel: ExpedienteViewModel, patient: Usuario) {
                     valueColor = if (adherence >= 80) Success else if (adherence >= 50) Warning else Danger)
             }
 
-            // Weekly Bar Chart
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .background(SurfaceContainer, RoundedCornerShape(12.dp))
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                weeklyData.forEach { (day, rate) ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom, modifier = Modifier.fillMaxHeight()) {
-                        Box(
+            // Actividad Semanal (Formato Vertical Día por Día)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
+                    Text(
+                        text = "Actividad Semanal",
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Cumplimiento de ejercicios de la semana actual",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                val displayDays = if (weeklyActivity.isNotEmpty()) {
+                    weeklyActivity
+                } else {
+                    listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo").map {
+                        ExpedienteViewModel.DayActivity(it, 0f, 0, 0, 0)
+                    }
+                }
+
+                displayDays.forEach { dayActivity ->
+                    val animatedProgress by animateFloatAsState(targetValue = dayActivity.progress, label = "")
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dayActivity.dayName,
+                                color = TextPrimary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            val statusText = when {
+                                dayActivity.totalCount == 0 -> "Sin actividad"
+                                dayActivity.percent == 100 -> "100% (Completado)"
+                                else -> "${dayActivity.percent}% (${dayActivity.completedCount}/${dayActivity.totalCount})"
+                            }
+                            Text(
+                                text = statusText,
+                                color = if (dayActivity.percent >= 80) Success else if (dayActivity.percent > 0) Primary else TextSecondary,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
                             modifier = Modifier
-                                .width(24.dp)
-                                .fillMaxHeight(rate.coerceAtLeast(0.05f))
-                                .background(PrimaryContainer, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = if (dayActivity.percent >= 80) Success else Primary,
+                            trackColor = SurfaceContainerHigh
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(day, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
 
-            // Pain History
+            // Pain History (Lista Cronológica Numerada)
             if (painHistory.isNotEmpty()) {
-                Text("Historial de Dolor", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Historial de Dolor EVA",
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    painHistory.take(3).forEach { report ->
-                        GlassCard {
+                    val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("es"))
+                    painHistory.forEachIndexed { index, report ->
+                        val formattedDate = report.fecha?.toDate()?.let { dateFormat.format(it) } ?: report.fechaStr
+                        val (evaBg, evaText) = when {
+                            report.nivel <= 3 -> Teal50 to Teal700
+                            report.nivel <= 6 -> Amber50 to Amber700
+                            else -> Rose50 to Rose700
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SurfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(report.fechaStr, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                    Text(report.zona, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                                }
-                                val color = when (report.nivel) {
-                                    in 0..3 -> Success
-                                    in 4..6 -> Warning
-                                    else -> Danger
-                                }
-                                Surface(color = color.copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(Primary.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
-                                        "EVA: ${report.nivel}", 
-                                        color = color,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        "${index + 1}°",
+                                        color = Primary,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = formattedDate,
+                                        color = TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = report.zona.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }.ifBlank { "General" },
+                                        color = TextPrimary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Surface(shape = RoundedCornerShape(16.dp), color = evaBg) {
+                                    Text(
+                                        text = "EVA: ${report.nivel}",
+                                        color = evaText,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 }
                             }
@@ -478,13 +652,6 @@ fun PrescripcionSection(viewModel: ExpedienteViewModel) {
                     unfocusedContainerColor = SurfaceContainer
                 ),
                 shape = RoundedCornerShape(8.dp)
-            )
-
-            GlassButton(
-                text = "Generar Rutina Inteligente (IA)",
-                onClick = { viewModel.generateSmartRoutine() },
-                modifier = Modifier.fillMaxWidth(),
-                isPrimary = false
             )
 
             // Exercise catalog inside a fixed height box since we are already in a scrollable column
@@ -611,5 +778,224 @@ fun NumberField(label: String, value: String, modifier: Modifier = Modifier, onV
             focusedContainerColor = SurfaceContainerHigh,
             unfocusedContainerColor = Color.White
         )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SendNotificationDialog(
+    patient: Usuario,
+    viewModel: ExpedienteViewModel,
+    onDismiss: () -> Unit
+) {
+    var titulo by remember { mutableStateOf("Recordatorio de Rehabilitación 🩺") }
+    var mensaje by remember { mutableStateOf("Hola, recuerda realizar tus ejercicios de hoy para mantener tu racha activa.") }
+    val isSending by viewModel.isSendingNotification.collectAsState()
+    val successMessage by viewModel.notificationSuccessMessage.collectAsState()
+
+    AlertDialog(
+        onDismissRequest = {
+            viewModel.clearNotificationSuccessMessage()
+            onDismiss()
+        },
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Primary)
+                Text(
+                    text = "Enviar Notificación Directa",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Teal50,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Destinatario: ${patient.nombre}",
+                        color = Primary,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                if (successMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Emerald50,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = successMessage ?: "",
+                            color = Success,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Plantillas Rápidas:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Amber50,
+                            border = BorderStroke(1.dp, Amber700.copy(alpha = 0.3f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    titulo = "Recordatorio de Racha 🔥"
+                                    mensaje = "¡Tu racha está por terminar hoy! Completa tus ejercicios antes de medianoche."
+                                }
+                        ) {
+                            Text(
+                                text = "🔥 Racha",
+                                color = Amber700,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                maxLines = 1
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Teal50,
+                            border = BorderStroke(1.dp, Primary.copy(alpha = 0.3f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    titulo = "Nueva Rutina Asignada 🩺"
+                                    mensaje = "Tu fisioterapeuta ha actualizado tu plan de ejercicios. ¡Ingresa a revisarlo!"
+                                }
+                        ) {
+                            Text(
+                                text = "🩺 Rutina",
+                                color = Teal700,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                maxLines = 1
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Rose50,
+                            border = BorderStroke(1.dp, Danger.copy(alpha = 0.3f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    titulo = "Registro de Dolor Pendiente 📊"
+                                    mensaje = "Recuerda calificar tu nivel de dolor diario para ajustar tu plan kinesiológico."
+                                }
+                        ) {
+                            Text(
+                                text = "📊 Dolor",
+                                color = Rose700,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Título de la Notificación *", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    OutlinedTextField(
+                        value = titulo,
+                        onValueChange = { titulo = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = SurfaceContainerHigh,
+                            unfocusedContainerColor = SurfaceContainerHigh,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = Primary,
+                            unfocusedBorderColor = GlassStroke
+                        )
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Mensaje para el Paciente *", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    OutlinedTextField(
+                        value = mensaje,
+                        onValueChange = { mensaje = it },
+                        minLines = 3,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = SurfaceContainerHigh,
+                            unfocusedContainerColor = SurfaceContainerHigh,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = Primary,
+                            unfocusedBorderColor = GlassStroke
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (titulo.isNotBlank() && mensaje.isNotBlank()) {
+                        viewModel.sendNotificationToPatient(titulo, mensaje)
+                    }
+                },
+                enabled = !isSending && titulo.isNotBlank() && mensaje.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                if (isSending) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Enviando...", color = Color.White)
+                } else {
+                    Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Enviar Notificación", color = Color.White)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                viewModel.clearNotificationSuccessMessage()
+                onDismiss()
+            }) {
+                Text("Cerrar", color = TextSecondary)
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(16.dp)
     )
 }

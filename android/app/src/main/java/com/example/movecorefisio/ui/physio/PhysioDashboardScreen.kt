@@ -26,6 +26,7 @@ import com.example.movecorefisio.ui.components.KpiCard
 import com.example.movecorefisio.ui.physio.components.PhysioScaffold
 import com.example.movecorefisio.ui.theme.*
 import com.movecare.fisio.model.RegistroDolorDiario
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,8 +40,8 @@ fun PhysioDashboardScreen(
     val reviewRate by viewModel.reviewRate.collectAsState()
     
     val activeTab by viewModel.activeTab.collectAsState()
-    val pendingReports by viewModel.pendingReports.collectAsState()
-    val reviewedReports by viewModel.reviewedReports.collectAsState()
+    val pendingReports by viewModel.pendingReportsWithPatient.collectAsState()
+    val reviewedReports by viewModel.reviewedReportsWithPatient.collectAsState()
     val painPrevalence by viewModel.painPrevalence.collectAsState()
     
     val imcPeso by viewModel.imcPeso.collectAsState()
@@ -133,7 +134,7 @@ fun PhysioDashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = Primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Bandeja de Reportes Diario", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text("Bandeja de Reportes Diario", color = TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     
@@ -151,7 +152,7 @@ fun PhysioDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                         TabItem(
-                            text = "Revisados",
+                            text = "Revisados (${reviewedReports.size})",
                             isSelected = activeTab == "revisados",
                             onClick = { viewModel.activeTab.value = "revisados" },
                             modifier = Modifier.weight(1f)
@@ -164,17 +165,17 @@ fun PhysioDashboardScreen(
                     
                     if (reportsToShow.isEmpty()) {
                         Text(
-                            text = "No hay reportes",
+                            text = if (activeTab == "pendientes") "No hay reportes pendientes de revisión" else "No hay reportes revisados",
                             color = TextSecondary,
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
-                        // Using Column instead of LazyColumn inside a scrollable Column
-                        reportsToShow.take(5).forEach { report ->
+                        reportsToShow.take(10).forEach { item ->
                             ReportItem(
-                                report = report,
+                                item = item,
                                 onToggleReviewed = { 
-                                    viewModel.markReviewed(report.id, !report.revisado)
+                                    viewModel.markReviewed(item.report.id, !item.report.revisado)
                                 }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -217,80 +218,134 @@ fun PhysioDashboardScreen(
                 }
             }
 
-            // Section 5: Calculadora IMC
+            // Section 5: Calculadora Rápida de IMC
             GlassCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Calculadora Rápida de IMC", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
-                            value = imcPeso,
-                            onValueChange = { viewModel.imcPeso.value = it },
-                            label = { Text("Peso (kg)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = SurfaceContainerHigh,
-                                unfocusedContainerColor = SurfaceContainerHigh,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = Primary,
-                                unfocusedBorderColor = GlassStroke
-                            )
-                        )
-                        OutlinedTextField(
-                            value = imcEstatura,
-                            onValueChange = { viewModel.imcEstatura.value = it },
-                            label = { Text("Estatura (cm)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = SurfaceContainerHigh,
-                                unfocusedContainerColor = SurfaceContainerHigh,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = Primary,
-                                unfocusedBorderColor = GlassStroke
-                            )
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Calculate, contentDescription = null, tint = Primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Calculadora Rápida de IMC",
+                            color = TextPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    
-                    if (calculatedImc != null) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = String.format("IMC: %.1f", calculatedImc),
-                                style = MaterialTheme.typography.headlineMedium,
+                                text = "Peso",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
-                            val catColor = when (imcCategory) {
-                                "Normal" -> Success
-                                "Sobrepeso" -> Warning
-                                "Obesidad", "Bajo Peso" -> Danger
-                                else -> Primary
-                            }
-                            val catBg = when (imcCategory) {
-                                "Normal" -> Emerald50
-                                "Sobrepeso" -> Amber50
-                                "Obesidad", "Bajo Peso" -> Rose50
-                                else -> Teal50
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(catBg)
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = imcCategory,
-                                    color = catColor,
-                                    fontWeight = FontWeight.Bold
+                            OutlinedTextField(
+                                value = imcPeso,
+                                onValueChange = { viewModel.imcPeso.value = it },
+                                placeholder = { Text("Ej. 70.0", color = TextSecondary) },
+                                suffix = { Text("kg", color = TextSecondary, style = MaterialTheme.typography.labelMedium) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = SurfaceContainerHigh,
+                                    unfocusedContainerColor = SurfaceContainerHigh,
+                                    focusedTextColor = TextPrimary,
+                                    unfocusedTextColor = TextPrimary,
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = GlassStroke
                                 )
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Estatura",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                            OutlinedTextField(
+                                value = imcEstatura,
+                                onValueChange = { viewModel.imcEstatura.value = it },
+                                placeholder = { Text("175 o 1.75", color = TextSecondary) },
+                                suffix = { Text("cm / m", color = TextSecondary, style = MaterialTheme.typography.labelMedium) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = SurfaceContainerHigh,
+                                    unfocusedContainerColor = SurfaceContainerHigh,
+                                    focusedTextColor = TextPrimary,
+                                    unfocusedTextColor = TextPrimary,
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = GlassStroke
+                                )
+                            )
+                        }
+                    }
+
+                    if (calculatedImc != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SurfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Índice de Masa Corporal",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary
+                                    )
+                                    Text(
+                                        text = String.format(Locale.getDefault(), "IMC: %.1f", calculatedImc),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                }
+
+                                val (catBg, catText) = when (imcCategory) {
+                                    "Normal" -> Emerald50 to Success
+                                    "Sobrepeso" -> Amber50 to Warning
+                                    "Obesidad", "Bajo Peso" -> Rose50 to Danger
+                                    else -> Teal50 to Primary
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = catBg
+                                ) {
+                                    Text(
+                                        text = imcCategory,
+                                        color = catText,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -325,78 +380,81 @@ fun TabItem(
 
 @Composable
 fun ReportItem(
-    report: RegistroDolorDiario,
+    item: PhysioDashboardViewModel.ReportWithPatient,
     onToggleReviewed: () -> Unit
 ) {
+    val report = item.report
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(SurfaceContainerHigh)
-            .padding(12.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Paciente ${report.usuarioId.take(4)}...", 
-                style = MaterialTheme.typography.bodyMedium,
+                text = item.patientName,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(4.dp))
-            val zone = report.zona
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Secondary)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Primary.copy(alpha = 0.1f)
+                ) {
+                    Text(
+                        text = report.zona.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }.ifBlank { "General" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
                 Text(
-                    text = if (zone.isNotEmpty()) zone else "Sin zonas",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextPrimary
+                    text = report.fechaStr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = report.fechaStr,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
-            )
         }
-        
-        val evaBg = when {
-            report.nivel <= 3 -> Teal50
-            report.nivel <= 6 -> Amber50
-            else -> Rose50
+
+        val (evaBg, evaText) = when {
+            report.nivel <= 3 -> Teal50 to Teal700
+            report.nivel <= 6 -> Amber50 to Amber700
+            else -> Rose50 to Rose700
         }
-        val evaText = when {
-            report.nivel <= 3 -> Teal700
-            report.nivel <= 6 -> Amber700
-            else -> Rose700
-        }
-        
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(evaBg)
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = evaBg
         ) {
             Text(
                 text = "EVA ${report.nivel}",
                 color = evaText,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
-        
+
         Spacer(modifier = Modifier.width(12.dp))
-        
-        IconButton(onClick = onToggleReviewed) {
+
+        IconButton(
+            onClick = onToggleReviewed,
+            modifier = Modifier.size(36.dp)
+        ) {
             Icon(
-                imageVector = if (report.revisado) Icons.Default.Refresh else Icons.Default.Check,
-                contentDescription = if (report.revisado) "Reabrir" else "Marcar Revisado",
-                tint = if (report.revisado) TextSecondary else Success
+                imageVector = if (report.revisado) Icons.Default.Refresh else Icons.Default.CheckCircle,
+                contentDescription = if (report.revisado) "Reabrir reporte" else "Marcar como revisado",
+                tint = if (report.revisado) TextSecondary else Success,
+                modifier = Modifier.size(24.dp)
             )
         }
     }

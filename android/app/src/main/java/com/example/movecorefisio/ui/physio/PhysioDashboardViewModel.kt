@@ -73,6 +73,27 @@ class PhysioDashboardViewModel @Inject constructor(
         list.filter { it.revisado }
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    data class ReportWithPatient(
+        val report: RegistroDolorDiario,
+        val patientName: String
+    )
+
+    val pendingReportsWithPatient: StateFlow<List<ReportWithPatient>> = combine(pendingReports, patients) { reports, patientList ->
+        reports.map { report ->
+            val patient = patientList.find { it.id == report.usuarioId }
+            val name = patient?.nombre?.takeIf { it.isNotBlank() } ?: "Paciente"
+            ReportWithPatient(report, name)
+        }.sortedByDescending { it.report.fecha.toDate().time }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val reviewedReportsWithPatient: StateFlow<List<ReportWithPatient>> = combine(reviewedReports, patients) { reports, patientList ->
+        reports.map { report ->
+            val patient = patientList.find { it.id == report.usuarioId }
+            val name = patient?.nombre?.takeIf { it.isNotBlank() } ?: "Paciente"
+            ReportWithPatient(report, name)
+        }.sortedByDescending { it.report.fecha.toDate().time }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     val painPrevalence: StateFlow<List<Pair<String, Float>>> = allReports.map { list ->
         if (list.isEmpty()) return@map emptyList()
         val zoneCounts = mutableMapOf<String, Int>()
@@ -88,8 +109,9 @@ class PhysioDashboardViewModel @Inject constructor(
 
     val calculatedImc: StateFlow<Float?> = combine(imcPeso, imcEstatura) { peso, estatura ->
         val p = peso.toFloatOrNull()
-        val e = estatura.toFloatOrNull()?.div(100) // cm to meters
-        if (p != null && e != null && e > 0) {
+        val rawE = estatura.toFloatOrNull()
+        if (p != null && rawE != null && rawE > 0) {
+            val e = if (rawE > 3.0f) rawE / 100.0f else rawE
             p / (e * e)
         } else {
             null

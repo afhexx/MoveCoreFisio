@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -24,6 +25,7 @@ import com.example.movecorefisio.data.repository.UserRepository
 import com.example.movecorefisio.data.repository.ExerciseRepository
 import com.example.movecorefisio.data.repository.ProgressRepository
 import com.example.movecorefisio.data.repository.PainReportRepository
+import com.example.movecorefisio.data.repository.NotificationRepository
 
 data class ExerciseConfig(
     val series: Int = 3,
@@ -38,6 +40,7 @@ class ExpedienteViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val progressRepository: ProgressRepository,
     private val painReportRepository: PainReportRepository,
+    private val notificationRepository: NotificationRepository,
     private val auth: FirebaseAuth,
     private val db: FirebaseFirestore
 ) : ViewModel() {
@@ -105,6 +108,36 @@ class ExpedienteViewModel @Inject constructor(
     private val _prescriptionMessage = MutableStateFlow<String?>(null)
     val prescriptionMessage: StateFlow<String?> = _prescriptionMessage.asStateFlow()
 
+    private val _isSendingNotification = MutableStateFlow(false)
+    val isSendingNotification: StateFlow<Boolean> = _isSendingNotification.asStateFlow()
+
+    private val _notificationSuccessMessage = MutableStateFlow<String?>(null)
+    val notificationSuccessMessage: StateFlow<String?> = _notificationSuccessMessage.asStateFlow()
+
+    fun sendNotificationToPatient(titulo: String, mensaje: String, tipo: String = "info") {
+        val patientId = _selectedPatientId.value ?: return
+        viewModelScope.launch {
+            _isSendingNotification.value = true
+            try {
+                notificationRepository.sendNotification(
+                    usuarioId = patientId,
+                    titulo = titulo,
+                    mensaje = mensaje,
+                    tipo = tipo
+                )
+                _notificationSuccessMessage.value = "¡Notificación enviada con éxito!"
+            } catch (e: Exception) {
+                _notificationSuccessMessage.value = "Error al enviar: ${e.message}"
+            } finally {
+                _isSendingNotification.value = false
+            }
+        }
+    }
+
+    fun clearNotificationSuccessMessage() {
+        _notificationSuccessMessage.value = null
+    }
+
     // Computed
     val assignedCount: StateFlow<Int> = _patientProgress.map { it.size }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
@@ -116,13 +149,55 @@ class ExpedienteViewModel @Inject constructor(
         if (assigned == 0) 0f else (completed.toFloat() / assigned.toFloat()) * 100f
     }.stateIn(viewModelScope, SharingStarted.Lazily, 0f)
 
-    val weeklyData: StateFlow<List<Pair<String, Float>>> = _patientProgress.map { progressList ->
-        // Simplified mockup logic: Map days L-D to some adherence rate
-        val days = listOf("L", "M", "X", "J", "V", "S", "D")
-        days.map { day ->
-            val randomAdherence = if (progressList.isEmpty()) 0f else (0..100).random().toFloat() / 100f
-            day to randomAdherence
+    data class DayActivity(
+        val dayName: String,
+        val progress: Float,
+        val percent: Int,
+        val completedCount: Int,
+        val totalCount: Int
+    )
+
+    val weeklyActivity: StateFlow<List<DayActivity>> = _patientProgress.map { progressList ->
+        val dayNames = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+        val cal = Calendar.getInstance().apply {
+            val dayOfWeek = get(Calendar.DAY_OF_WEEK)
+            val daysFromMonday = if (dayOfWeek == Calendar.SUNDAY) 6 else dayOfWeek - Calendar.MONDAY
+            add(Calendar.DAY_OF_MONTH, -daysFromMonday)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
+
+        val days = mutableListOf<DayActivity>()
+
+        for (i in 0..6) {
+            val startOfDay = cal.timeInMillis
+            cal.add(Calendar.DAY_OF_MONTH, 1)
+            val endOfDay = cal.timeInMillis - 1
+
+            val dayItems = progressList.filter { item ->
+                val itemTime = item.fecha.toDate().time
+                itemTime in startOfDay..endOfDay
+            }
+
+            val total = dayItems.size
+            val completed = dayItems.count { it.completado }
+            val fraction = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+            val percent = (fraction * 100).toInt()
+
+            days.add(
+                DayActivity(
+                    dayName = dayNames[i],
+                    progress = fraction,
+                    percent = percent,
+                    completedCount = completed,
+                    totalCount = total
+                )
+            )
+        }
+
+        days
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     init {
@@ -177,7 +252,7 @@ class ExpedienteViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 painReportRepository.getReportsByUser(patientId).collect {
-                    _patientPainHistory.value = it
+                    _patientPainHistory.value = it.sortedByDescending { r -> r.fecha.toDate().time }
                 }
             } catch (e: Exception) {
                 // handle error

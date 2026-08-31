@@ -1,4 +1,4 @@
-<![CDATA[<div align="center">
+<div align="center">
 
 # ⚡ MoveCoreFisio
 
@@ -624,4 +624,3 @@ Hecho con ❤️ para la rehabilitación física
 **MoveCoreFisio** — *Movimiento es medicina*
 
 </div>
-]]>

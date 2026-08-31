@@ -70,7 +70,12 @@ class ProgressRepository @Inject constructor(
 
     suspend fun markCompleted(progressId: String) {
         db.collection("progreso_pacientes").document(progressId)
-            .update("completado", true).await()
+            .update(
+                mapOf(
+                    "completado" to true,
+                    "fecha" to com.google.firebase.Timestamp.now()
+                )
+            ).await()
     }
 
     suspend fun addProgress(progress: ProgresoPaciente): String {

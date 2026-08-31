@@ -59,7 +59,7 @@ class PainReportRepository @Inject constructor(
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
                     mapDocumentToReport(doc)
-                } ?: emptyList()
+                }?.sortedByDescending { it.fecha.toDate().time } ?: emptyList()
                 trySend(reports)
             }
         awaitClose { listener.remove() }
@@ -92,7 +92,7 @@ class PainReportRepository @Inject constructor(
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
                     mapDocumentToReport(doc)
-                } ?: emptyList()
+                }?.sortedByDescending { it.fecha.toDate().time } ?: emptyList()
                 trySend(reports)
             }
         awaitClose { listener.remove() }
@@ -107,7 +107,7 @@ class PainReportRepository @Inject constructor(
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
                     mapDocumentToReport(doc)
-                }?.filter { !it.revisado } ?: emptyList()
+                }?.filter { !it.revisado }?.sortedByDescending { it.fecha.toDate().time } ?: emptyList()
                 trySend(reports)
             }
         awaitClose { listener.remove() }
@@ -122,7 +122,7 @@ class PainReportRepository @Inject constructor(
                 }
                 val reports = snapshot?.documents?.mapNotNull { doc ->
                     mapDocumentToReport(doc)
-                } ?: emptyList()
+                }?.sortedByDescending { it.fecha.toDate().time } ?: emptyList()
                 trySend(reports)
             }
         awaitClose { listener.remove() }
@@ -130,7 +130,17 @@ class PainReportRepository @Inject constructor(
 
     suspend fun addReport(report: RegistroDolorDiario): String {
         val ref = db.collection("registros_dolor_diario").document()
-        ref.set(report).await()
+        val data = hashMapOf(
+            "usuario_id" to report.usuarioId,
+            "fecha" to report.fecha,
+            "fecha_str" to report.fechaStr,
+            "zona" to report.zona,
+            "zona_dolor" to report.zona,
+            "nivel" to report.nivel,
+            "nivel_dolor" to report.nivel,
+            "revisado" to report.revisado
+        )
+        ref.set(data).await()
         return ref.id
     }
 

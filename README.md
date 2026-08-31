@@ -619,8 +619,6 @@ Todos los derechos reservados © 2024-2026.
 
 <div align="center">
 
-Hecho con ❤️ para la rehabilitación física
-
-**MoveCoreFisio** — *Movimiento es medicina*
+**MoveCoreFisio** 
 
 </div>

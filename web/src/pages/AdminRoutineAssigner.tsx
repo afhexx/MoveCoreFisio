@@ -290,7 +290,17 @@ const AdminRoutineAssigner: React.FC = () => {
         const snap = await getDocs(qDolor);
         const registros: RegistroDolorDiario[] = [];
         snap.forEach(d => {
-          registros.push({ id: d.id, ...d.data() } as RegistroDolorDiario);
+          const data = d.data();
+          const finalZona = data.zona || data.zona_dolor || '';
+          const finalNivel = data.nivel !== undefined ? data.nivel : (data.nivel_dolor !== undefined ? data.nivel_dolor : 0);
+          if (finalZona || finalNivel !== undefined) {
+            registros.push({
+              id: d.id,
+              ...data,
+              zona: finalZona,
+              nivel: Number(finalNivel)
+            } as RegistroDolorDiario);
+          }
         });
         // Sort by fecha descending
         registros.sort((a, b) => b.fecha.seconds - a.fecha.seconds);

@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBeiGPtLPrRbNYWpUUUFPcAF8tYLdykBlY",
+  apiKey: process.env.FIREBASE_API_KEY || "TU_API_KEY_AQUI",
   authDomain: "movecorefisio.firebaseapp.com",
   projectId: "movecorefisio",
   storageBucket: "movecorefisio.firebasestorage.app",

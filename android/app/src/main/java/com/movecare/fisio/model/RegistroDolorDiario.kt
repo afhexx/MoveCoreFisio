@@ -7,6 +7,7 @@ import com.google.firebase.firestore.PropertyName
 
 @IgnoreExtraProperties
 data class RegistroDolorDiario(
+    @DocumentId
     val id: String = "",
 
     @get:PropertyName("usuario_id") 
@@ -27,5 +28,7 @@ data class RegistroDolorDiario(
     @field:PropertyName("nivel_dolor")
     val nivel: Int = 0,
 
-    val revisado: Boolean = false
+    val revisado: Boolean = false,
+
+    val estado: String = if (revisado) "revisada" else "pendiente"
 )

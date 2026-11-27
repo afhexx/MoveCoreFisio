@@ -34,6 +34,14 @@ class PainReportRepository @Inject constructor(
                 ?: (data["nivel_dolor"] as? Long)?.toInt() 
                 ?: 0
 
+            val revisadoRaw = data["revisado"]
+            val estadoRaw = data["estado"] as? String
+            val isRevisado = when (revisadoRaw) {
+                is Boolean -> revisadoRaw
+                is String -> revisadoRaw.equals("true", ignoreCase = true) || revisadoRaw.equals("revisado", ignoreCase = true) || revisadoRaw.equals("revisada", ignoreCase = true)
+                else -> estadoRaw == "revisada" || estadoRaw == "revisado"
+            }
+
             RegistroDolorDiario(
                 id = doc.id,
                 usuarioId = userIdStr,
@@ -41,7 +49,8 @@ class PainReportRepository @Inject constructor(
                 fechaStr = data["fecha_str"] as? String ?: "",
                 zona = zonaStr,
                 nivel = nivelInt,
-                revisado = data["revisado"] as? Boolean ?: false
+                revisado = isRevisado,
+                estado = if (isRevisado) "revisada" else "pendiente"
             )
         } catch (e: Exception) {
             null
@@ -131,6 +140,7 @@ class PainReportRepository @Inject constructor(
     suspend fun addReport(report: RegistroDolorDiario): String {
         val ref = db.collection("registros_dolor_diario").document()
         val data = hashMapOf(
+            "id" to ref.id,
             "usuario_id" to report.usuarioId,
             "fecha" to report.fecha,
             "fecha_str" to report.fechaStr,
@@ -138,14 +148,21 @@ class PainReportRepository @Inject constructor(
             "zona_dolor" to report.zona,
             "nivel" to report.nivel,
             "nivel_dolor" to report.nivel,
-            "revisado" to report.revisado
+            "revisado" to report.revisado,
+            "estado" to if (report.revisado) "revisada" else "pendiente"
         )
         ref.set(data).await()
         return ref.id
     }
 
     suspend fun markReviewed(reportId: String, reviewed: Boolean) {
+        if (reportId.isBlank()) return
+        val updates = hashMapOf<String, Any>(
+            "revisado" to reviewed,
+            "estado" to if (reviewed) "revisada" else "pendiente",
+            "id" to reportId
+        )
         db.collection("registros_dolor_diario").document(reportId)
-            .update("revisado", reviewed).await()
+            .update(updates).await()
     }
 }

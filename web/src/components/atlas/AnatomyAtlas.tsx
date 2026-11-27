@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FullBodyView from './FullBodyView';
 import RegionDetailView from './RegionDetailView';
@@ -7,13 +7,18 @@ import ViewsPanel from './ViewsPanel';
 import AtlasToolbar from './AtlasToolbar';
 import PublicOnboardingModal from './PublicOnboardingModal';
 import InteractiveEduCards from '../InteractiveEduCards';
-import { ATLAS_REGIONS } from '../../data/atlasRegions';
+import { getCachedAtlasRegions } from '../../services/dataCache';
+import { ATLAS_REGIONS, AtlasRegion } from '../../data/atlasRegions';
 import type { AnatomyLayer } from './LayerSelector';
 
 type AtlasState = 'fullBody' | 'regionDetail';
 
 const AnatomyAtlas: React.FC = () => {
   const navigate = useNavigate();
+
+  // Data state
+  const [atlasRegionsData, setAtlasRegionsData] = useState<AtlasRegion[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Atlas state
   const [atlasState, setAtlasState] = useState<AtlasState>('fullBody');
@@ -32,15 +37,31 @@ const AnatomyAtlas: React.FC = () => {
   const [highlightStructureId, setHighlightStructureId] = useState<string | null>(null);
   const [initialLayer, setInitialLayer] = useState<AnatomyLayer | undefined>(undefined);
 
+  // Load data
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const data = await getCachedAtlasRegions();
+        setAtlasRegionsData(data);
+      } catch (err) {
+        console.error("Error loading atlas regions", err);
+        setAtlasRegionsData(ATLAS_REGIONS);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadData();
+  }, []);
+
   // Get active region data
   const activeRegion = useMemo(
-    () => ATLAS_REGIONS.find(r => r.id === activeRegionId) || null,
-    [activeRegionId]
+    () => atlasRegionsData.find(r => r.id === activeRegionId) || null,
+    [activeRegionId, atlasRegionsData]
   );
 
   // Build searchable structures list
   const searchableStructures = useMemo(() => {
-    return ATLAS_REGIONS.flatMap(region =>
+    return atlasRegionsData.flatMap(region =>
       region.structures.map(struct => ({
         id: struct.id,
         name: struct.name,
@@ -51,27 +72,27 @@ const AnatomyAtlas: React.FC = () => {
         regionName: region.name,
       }))
     );
-  }, []);
+  }, [atlasRegionsData]);
 
   // Region zones for full body view
   const regionZones = useMemo(() =>
-    ATLAS_REGIONS.map(r => ({
+    atlasRegionsData.map(r => ({
       id: r.id,
       name: r.name,
       clickAreas: r.clickAreas,
     })),
-    []
+    [atlasRegionsData]
   );
 
   // View panel regions
   const viewRegions = useMemo(() =>
-    ATLAS_REGIONS.map(r => ({
+    atlasRegionsData.map(r => ({
       id: r.id,
       name: r.name,
       icon: r.icon,
       thumbnail: r.thumbnail,
     })),
-    []
+    [atlasRegionsData]
   );
 
   // Navigate to a region
@@ -129,6 +150,14 @@ const AnatomyAtlas: React.FC = () => {
     setModalRegionId(regionId || activeRegionId || null);
     setIsModalOpen(true);
   }, [activeRegionId]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full pb-4 rounded-3xl overflow-hidden">

@@ -124,7 +124,9 @@ const PACIENTES_SEED = [
 
 async function seedDatabase() {
   console.log("🔑 Autenticando con cuenta de administrador...");
-  await signInWithEmailAndPassword(auth, "mauricio.vaca@ister.edu.ec", "afhex.");
+  const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+  const adminPassword = process.env.ADMIN_PASSWORD || "";
+  await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
   console.log("🚀 Iniciando actualización y siembra de 30 pacientes completos en Firestore...");
 
   // 1. Obtener catálogo de ejercicios de la base de datos

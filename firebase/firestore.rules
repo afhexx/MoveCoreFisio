@@ -179,7 +179,7 @@ service cloud.firestore {
     }
 
     // Reglas para el Atlas Kinesiológico Dinámico y Diccionario de Lesiones
-    match /atlas_regiones/{regionId} {
+    match /atlas_regiones/{document=**} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && (
         isUserRole('fisioterapeuta') ||

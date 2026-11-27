@@ -7,8 +7,9 @@ import androidx.credentials.GetCredentialResponse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.movecorefisio.data.repository.AuthRepository
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import androidx.credentials.CustomCredential
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -43,34 +44,51 @@ class AuthViewModel @Inject constructor(
         val webClientId = try {
             context.getString(com.example.movecorefisio.R.string.default_web_client_id)
         } catch (e: Exception) {
-            "915599975414-webclient.apps.googleusercontent.com"
+            "915599975414-qudjc40lv679eqi9oervvvk4pj0p3ffk.apps.googleusercontent.com"
         }
 
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(false)
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
             .build()
 
         val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
+            .addCredentialOption(signInWithGoogleOption)
             .build()
 
         viewModelScope.launch {
             try {
                 val result = credentialManager.getCredential(context, request)
                 handleGoogleSignInResult(result)
+            } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                // El usuario canceló o cerró el diálogo de Google
+            } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+                authRepository.setError("No se encontraron cuentas de Google configuradas en este dispositivo o la cuenta no está vinculada.")
             } catch (e: Exception) {
-                e.printStackTrace()
+                authRepository.setError(e.message ?: "Error al iniciar sesión con Google")
             }
         }
     }
 
     private fun handleGoogleSignInResult(result: GetCredentialResponse) {
         val credential = result.credential
-        if (credential is GoogleIdTokenCredential) {
-            val idToken = credential.idToken
-            authRepository.loginWithGoogle(idToken)
+        when (credential) {
+            is GoogleIdTokenCredential -> {
+                authRepository.loginWithGoogle(credential.idToken)
+            }
+            is CustomCredential -> {
+                if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    try {
+                        val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                        authRepository.loginWithGoogle(googleIdTokenCredential.idToken)
+                    } catch (e: Exception) {
+                        authRepository.setError("Error al procesar credencial de Google: ${e.message}")
+                    }
+                } else {
+                    authRepository.setError("Tipo de credencial no soportado: ${credential.type}")
+                }
+            }
+            else -> {
+                authRepository.setError("No se pudo obtener las credenciales de Google")
+            }
         }
     }
 

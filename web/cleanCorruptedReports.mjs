@@ -10,12 +10,12 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBeiGPtLPrRbNYWpUUUFPcAF8tYLdykBlY",
-  authDomain: "movecorefisio.firebaseapp.com",
-  projectId: "movecorefisio",
-  storageBucket: "movecorefisio.firebasestorage.app",
-  messagingSenderId: "915599975414",
-  appId: "1:915599975414:web:b32bc10e2ec9f27a0eddd7"
+  apiKey: process.env.FIREBASE_API_KEY || "YOUR_API_KEY",
+  authDomain: process.env.FIREBASE_AUTH_DOMAIN || "YOUR_AUTH_DOMAIN",
+  projectId: process.env.FIREBASE_PROJECT_ID || "YOUR_PROJECT_ID",
+  storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "YOUR_STORAGE_BUCKET",
+  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "YOUR_MESSAGING_SENDER_ID",
+  appId: process.env.FIREBASE_APP_ID || "YOUR_APP_ID"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -25,7 +25,9 @@ const db = getFirestore(app);
 async function cleanAndMigrateReports() {
   console.log("=== INICIANDO MIGRACION Y LIMPIEZA DE REPORTES DE DOLOR ===");
   try {
-    await signInWithEmailAndPassword(auth, "mauricio.vaca@ister.edu.ec", "afhex.");
+    const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+    const adminPassword = process.env.ADMIN_PASSWORD || "";
+    await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
     console.log("✅ Autenticado correctamente.");
 
     const querySnapshot = await getDocs(collection(db, 'registros_dolor_diario'));
@@ -52,23 +54,42 @@ async function cleanAndMigrateReports() {
         continue;
       }
 
-      // Si tiene zona_dolor o nivel_dolor viejos, migrar a los nombres estandar 'zona' y 'nivel'
+      const updates = {};
+
+      // 1. Corregir id corrupto vacío
+      if (data.id !== id) {
+        updates.id = id;
+      }
+
+      // 2. Si tiene zona_dolor o nivel_dolor viejos, migrar a los nombres estándar 'zona' y 'nivel'
       const finalZona = data.zona || data.zona_dolor;
       const finalNivel = data.nivel !== undefined ? data.nivel : data.nivel_dolor;
 
-      if (data.zona === undefined || data.nivel === undefined) {
-        if (finalZona && finalNivel !== undefined) {
-          console.log(`🔄 Migrando documento ${id}: zona='${finalZona}', nivel=${finalNivel}`);
-          await updateDoc(doc(db, 'registros_dolor_diario', id), {
-            zona: finalZona,
-            nivel: finalNivel
-          });
-          countMigrated++;
-        }
+      if (data.zona === undefined && finalZona !== undefined) {
+        updates.zona = finalZona;
+      }
+      if (data.nivel === undefined && finalNivel !== undefined) {
+        updates.nivel = finalNivel;
+      }
+
+      // 3. Normalizar estado y revisado
+      const isRevisado = data.revisado === true || data.revisado === 'true' || data.estado === 'revisada' || data.estado === 'revisado';
+      if (data.revisado !== isRevisado) {
+        updates.revisado = isRevisado;
+      }
+      const expectedEstado = isRevisado ? 'revisada' : 'pendiente';
+      if (data.estado !== expectedEstado) {
+        updates.estado = expectedEstado;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        console.log(`🔄 Reparando documento ${id}:`, updates);
+        await updateDoc(doc(db, 'registros_dolor_diario', id), updates);
+        countMigrated++;
       }
     }
 
-    console.log(`\n🎉 PROCESO COMPLETADO: Se eliminaron ${countDeleted} documentos de prueba y se migraron ${countMigrated} documentos.`);
+    console.log(`\n🎉 PROCESO COMPLETADO: Se eliminaron ${countDeleted} documentos de prueba y se repararon/migraron ${countMigrated} documentos.`);
   } catch (error) {
     console.error("Error al realizar la limpieza y migración:", error);
   }

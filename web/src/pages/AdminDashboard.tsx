@@ -25,6 +25,8 @@ const AdminDashboard: React.FC = () => {
   const [errorRegistros, setErrorRegistros] = useState<string | null>(null);
   const [pacientesCount, setPacientesCount] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<'pendientes' | 'revisadas'>('pendientes');
+  const [updatingReportId, setUpdatingReportId] = useState<string | null>(null);
+  const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Estado para Calculadora Rápida de IMC
   const [pesoKg, setPesoKg] = useState<string>('');
@@ -62,7 +64,13 @@ const AdminDashboard: React.FC = () => {
     const qAll = query(collection(db, 'registros_dolor_diario'));
 
     const unsubRegistros = onSnapshot(qAll, snapshot => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as RegistroDolorDiario));
+      const data = snapshot.docs.map(d => {
+        const raw = d.data();
+        return {
+          ...raw,
+          id: d.id, // Garantizar que el ID real de Firestore nunca sea sobrescrito por raw.id
+        } as RegistroDolorDiario;
+      });
       // Ordenar por fecha descendente
       data.sort((a, b) => {
         const timeA = a.fecha?.seconds || 0;
@@ -88,11 +96,15 @@ const AdminDashboard: React.FC = () => {
       const paciente = pacientesList.find(p => p.id === uId || p.id === reg.usuario_id);
       const zonaFormateada = reg.zona || (reg as any).zona_dolor || 'General';
       const nivelFormateado = typeof reg.nivel === 'number' ? reg.nivel : ((reg as any).nivel_dolor ?? 0);
+      const isRevisado = reg.revisado === true || (reg as any).revisado === 'true' || (reg as any).estado === 'revisada' || (reg as any).estado === 'revisado';
+
       return {
         ...reg,
+        id: reg.id,
         usuario_id: uId || reg.usuario_id,
         zona: zonaFormateada,
         nivel: nivelFormateado,
+        revisado: Boolean(isRevisado),
         paciente_nombre: paciente?.nombre || 'Paciente'
       };
     });
@@ -176,10 +188,31 @@ const AdminDashboard: React.FC = () => {
   }, [pesoKg, tallaCm]);
 
   const marcarEstado = async (id: string, nuevoEstado: boolean) => {
+    if (!id || typeof id !== 'string') {
+      console.error('ID de registro inválido:', id);
+      setFeedbackMsg({ type: 'error', text: 'Error: El ID del reporte no es válido.' });
+      return;
+    }
+    setUpdatingReportId(id);
+    setFeedbackMsg(null);
     try {
-      await updateDoc(doc(db, 'registros_dolor_diario', id), { revisado: nuevoEstado });
-    } catch (e) {
+      await updateDoc(doc(db, 'registros_dolor_diario', id), { 
+        revisado: nuevoEstado,
+        estado: nuevoEstado ? 'revisada' : 'pendiente',
+        id: id // Reparar el campo id en el documento si existía vacío
+      });
+      setFeedbackMsg({
+        type: 'success',
+        text: nuevoEstado
+          ? 'Reporte marcado como revisado exitosamente.'
+          : 'Reporte reabierto y devuelto a pendientes.'
+      });
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (e: any) {
       console.error('Error actualizando estado:', e);
+      setFeedbackMsg({ type: 'error', text: `No se pudo actualizar el reporte: ${e?.message || 'Error de conexión con Firebase'}` });
+    } finally {
+      setUpdatingReportId(null);
     }
   };
 
@@ -393,6 +426,28 @@ const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="p-6">
+          {feedbackMsg && (
+            <div className={`p-3.5 mb-4 text-xs font-bold rounded-xl flex items-center justify-between gap-2 shadow-sm transition-all ${
+              feedbackMsg.type === 'success' 
+                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                : 'bg-rose-50 text-rose-800 border border-rose-200'
+            }`}>
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px]">
+                  {feedbackMsg.type === 'success' ? 'check_circle' : 'error'}
+                </span>
+                <span>{feedbackMsg.text}</span>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setFeedbackMsg(null)}
+                className="text-slate-400 hover:text-slate-600 p-0.5 rounded-lg"
+              >
+                <span className="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </div>
+          )}
+
           {errorRegistros && (
             <div className="p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50">
               Error cargando registros: {errorRegistros}
@@ -420,6 +475,20 @@ const AdminDashboard: React.FC = () => {
             <div className="space-y-4">
               {registrosFiltrados.map(reg => {
                 const dolor = getDolorColor(reg.nivel);
+                const isUpdating = updatingReportId === reg.id;
+                const fechaTexto = (() => {
+                  if (reg.fecha?.toDate) {
+                    return new Date(reg.fecha.toDate()).toLocaleDateString('es-EC', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    });
+                  }
+                  return reg.fecha_str || 'Reciente';
+                })();
+
                 return (
                   <div key={reg.id} className="p-4.5 rounded-2xl border border-slate-200/70 bg-slate-50/60 hover:bg-white hover:border-amber-300/80 transition-all hover:shadow-sm">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -429,7 +498,16 @@ const AdminDashboard: React.FC = () => {
                             {reg.paciente_nombre ? reg.paciente_nombre.charAt(0).toUpperCase() : 'P'}
                           </div>
                           <div>
-                            <p className="font-extrabold text-slate-800 text-sm">{reg.paciente_nombre || 'Paciente'}</p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-extrabold text-slate-800 text-sm">{reg.paciente_nombre || 'Paciente'}</p>
+                              <span className={`text-[10px] font-extrabold px-2 py-0.2 rounded-full border ${
+                                reg.revisado 
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}>
+                                {reg.revisado ? '✓ Revisado' : '⏱ Pendiente'}
+                              </span>
+                            </div>
                             <div className="flex items-center gap-1 text-[11px] text-slate-500">
                               <span className="material-symbols-outlined text-[14px] text-teal-600">location_on</span>
                               <span className="font-semibold text-slate-600">{reg.zona}</span>
@@ -448,7 +526,7 @@ const AdminDashboard: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium ml-auto">
                             <span className="material-symbols-outlined text-[13px]">schedule</span>
-                            {reg.fecha?.toDate ? new Date(reg.fecha.toDate()).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Reciente'}
+                            {fechaTexto}
                           </div>
                         </div>
                       </div>
@@ -456,19 +534,47 @@ const AdminDashboard: React.FC = () => {
                       <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                         {!reg.revisado ? (
                           <button
+                            disabled={isUpdating}
                             onClick={() => marcarEstado(reg.id, true)}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold hover:bg-teal-500 hover:text-white hover:border-teal-500 transition-all shadow-sm active:scale-95"
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold transition-all shadow-sm active:scale-95 ${
+                              isUpdating
+                                ? 'opacity-60 cursor-not-allowed'
+                                : 'hover:bg-teal-500 hover:text-white hover:border-teal-500'
+                            }`}
                           >
-                            <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                            Marcar Revisada
+                            {isUpdating ? (
+                              <>
+                                <div className="w-3.5 h-3.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                                <span>Actualizando...</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                                <span>Marcar Revisada</span>
+                              </>
+                            )}
                           </button>
                         ) : (
                           <button
+                            disabled={isUpdating}
                             onClick={() => marcarEstado(reg.id, false)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition-all"
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold transition-all ${
+                              isUpdating
+                                ? 'opacity-60 cursor-not-allowed'
+                                : 'hover:bg-slate-200 hover:text-slate-800'
+                            }`}
                           >
-                            <span className="material-symbols-outlined text-[15px]">undo</span>
-                            Reabrir
+                            {isUpdating ? (
+                              <>
+                                <div className="w-3.5 h-3.5 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
+                                <span>Actualizando...</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="material-symbols-outlined text-[15px]">undo</span>
+                                <span>Volver a Pendientes</span>
+                              </>
+                            )}
                           </button>
                         )}
                         <button

@@ -1,83 +1,100 @@
 import { 
   collection, 
   getDocs, 
+  getDoc,
   doc, 
   setDoc, 
   deleteDoc, 
   query
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { AtlasRegionDoc, EstructuraAnatomicaDoc, PainEntryDoc } from '../firebase/types';
+import { AtlasRegionDoc, PainEntryDoc } from '../firebase/types';
 import { ATLAS_REGIONS, AtlasRegion, AnatomicalStructure } from '../data/atlasRegions';
 import { PAIN_DICTIONARY, PainEntry } from '../data/painDictionary';
 
 /**
  * Obtiene todas las regiones anatómicas y sus estructuras desde Firestore.
- * Si Firestore está vacío o falla, retorna ATLAS_REGIONS como fallback.
+ * Combina la información local por defecto con los datos (ej. coordenadas) guardados en Firestore.
  */
 export const getAtlasRegionsFromFirestore = async (): Promise<AtlasRegion[]> => {
   try {
-    const qRegions = query(collection(db, 'atlas_regiones'));
-    const snapshot = await getDocs(qRegions);
-
-    if (snapshot.empty) {
-      return ATLAS_REGIONS;
-    }
-
-    const regions: AtlasRegion[] = [];
-
-    for (const regionDoc of snapshot.docs) {
-      const regionData = regionDoc.data() as AtlasRegionDoc;
-      const regionId = regionDoc.id;
-
-      // Obtener subcolección de estructuras para esta región
+    const regionPromises = ATLAS_REGIONS.map(async (localRegion) => {
+      const regionId = localRegion.id;
+      
+      // Intentamos obtener datos de la región desde Firestore
+      const regionRef = doc(db, 'atlas_regiones', regionId);
       const qStructs = collection(db, 'atlas_regiones', regionId, 'estructuras');
-      const structSnap = await getDocs(qStructs);
-
-      const structures: AnatomicalStructure[] = structSnap.docs.map((sDoc) => {
-        const sData = sDoc.data() as EstructuraAnatomicaDoc;
-        return {
-          id: sDoc.id,
-          name: sData.name,
-          nameEn: sData.nameEn || '',
-          layer: sData.layer,
-          type: sData.type,
-          description: sData.description,
-          function: sData.function,
-          position: sData.position || { x: 500, y: 500 },
-          relatedInjuries: sData.relatedInjuries || []
+      
+      const [regionDoc, structSnap] = await Promise.all([
+        getDoc(regionRef),
+        getDocs(qStructs)
+      ]);
+      
+      let regionData = { ...localRegion };
+      
+      if (regionDoc.exists()) {
+        const d = regionDoc.data() as AtlasRegionDoc;
+        regionData = {
+          ...localRegion,
+          name: d.name || localRegion.name,
+          nameEn: d.nameEn || localRegion.nameEn,
+          icon: d.icon || localRegion.icon,
+          thumbnail: d.thumbnail || localRegion.thumbnail,
+          views: d.views || localRegion.views,
+          layers: d.layers || localRegion.layers,
+          clickAreas: d.clickAreas || localRegion.clickAreas,
+          injuries: d.injuries || localRegion.injuries,
         };
-      });
-
-      regions.push({
-        id: regionId,
-        name: regionData.name,
-        nameEn: regionData.nameEn || '',
-        icon: regionData.icon || '👤',
-        thumbnail: regionData.thumbnail || '',
-        views: regionData.views || ['front'],
-        layers: regionData.layers || {
-          skin: '',
-          muscles: '',
-          vessels: '',
-          nerves: '',
-          bones: ''
-        },
-        clickAreas: regionData.clickAreas || [],
-        injuries: regionData.injuries || [],
-        structures: structures.length > 0 ? structures : (ATLAS_REGIONS.find(r => r.id === regionId)?.structures || [])
-      });
-    }
-
-    // Mezclar con regiones locales por si se agregaron regiones en código que no están en Firestore aún
-    const firestoreIds = new Set(regions.map(r => r.id));
-    ATLAS_REGIONS.forEach(localRegion => {
-      if (!firestoreIds.has(localRegion.id)) {
-        regions.push(localRegion);
       }
+
+      const firestoreStructs = new Map<string, any>();
+      structSnap.forEach(sDoc => {
+        firestoreStructs.set(sDoc.id, sDoc.data());
+      });
+
+      // Mezclar estructuras locales con las de Firestore
+      const mergedStructures: AnatomicalStructure[] = localRegion.structures.map(localStruct => {
+        if (firestoreStructs.has(localStruct.id)) {
+          const fsData = firestoreStructs.get(localStruct.id)!;
+          return {
+            ...localStruct,
+            name: fsData.name || localStruct.name,
+            nameEn: fsData.nameEn || localStruct.nameEn,
+            layer: fsData.layer || localStruct.layer,
+            type: fsData.type || localStruct.type,
+            description: fsData.description || localStruct.description,
+            function: fsData.function || localStruct.function,
+            position: fsData.position || localStruct.position,
+            relatedInjuries: fsData.relatedInjuries || localStruct.relatedInjuries
+          };
+        }
+        return localStruct;
+      });
+
+      // Si en Firestore hay estructuras nuevas que no están en local, agregarlas
+      firestoreStructs.forEach((fsData, id) => {
+        if (!localRegion.structures.find(s => s.id === id)) {
+          mergedStructures.push({
+            id,
+            name: fsData.name || '',
+            nameEn: fsData.nameEn || '',
+            layer: fsData.layer || 'muscles',
+            type: fsData.type || 'muscle',
+            description: fsData.description || '',
+            function: fsData.function || '',
+            position: fsData.position || { x: 500, y: 500 },
+            relatedInjuries: fsData.relatedInjuries || []
+          });
+        }
+      });
+
+      return {
+        ...regionData,
+        structures: mergedStructures
+      };
     });
 
-    return regions;
+    return await Promise.all(regionPromises);
   } catch (error) {
     console.warn('Fallo al obtener atlas de Firestore. Usando constante estática fallback:', error);
     return ATLAS_REGIONS;
@@ -192,10 +209,11 @@ export const saveMultipleStructurePositionsInFirestore = async (
   positions: Array<{ id: string; position: { x: number; y: number } }>
 ): Promise<void> => {
   try {
-    for (const item of positions) {
+    const savePromises = positions.map(item => {
       const ref = doc(db, 'atlas_regiones', regionId, 'estructuras', item.id);
-      await setDoc(ref, { position: item.position }, { merge: true });
-    }
+      return setDoc(ref, { position: item.position }, { merge: true });
+    });
+    await Promise.all(savePromises);
   } catch (error) {
     console.error('Error al actualizar posiciones de estructuras en Firestore:', error);
     throw error;
